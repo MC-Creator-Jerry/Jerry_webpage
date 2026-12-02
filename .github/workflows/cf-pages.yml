@@ -12,9 +12,9 @@ on:
           - probe
           - deploy
       branch:
-        description: 'Deployment branch (main = production)'
+        description: 'Deployment branch (production = production)'
         required: false
-        default: 'main'
+        default: 'production'
         type: string
 
 jobs:

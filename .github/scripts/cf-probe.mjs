@@ -55,6 +55,26 @@ if (Array.isArray(out.worker_scripts.result)) {
   }
 }
 
+out.pages_worker_probe = [];
+const p = out.project.result || {};
+for (const name of [p.production_script_name, p.preview_script_name].filter(Boolean)) {
+  try {
+    const r = await fetch(`${base}/accounts/${account}/workers/scripts/${encodeURIComponent(name)}`, {
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/javascript' }
+    });
+    const buf = Buffer.from(await r.arrayBuffer());
+    out.pages_worker_probe.push({
+      name,
+      status: r.status,
+      content_type: r.headers.get('content-type'),
+      size: buf.byteLength,
+      first_bytes: buf.subarray(0, 160).toString('utf8').replace(/[^\x20-\x7e]/g, '.')
+    });
+  } catch (e) {
+    out.pages_worker_probe.push({ name, status: 0, error: String(e && e.message || e) });
+  }
+}
+
 const slim = JSON.stringify(out, (k, v) => {
   if (k === 'messages' && Array.isArray(v) && v.length > 20) return v.slice(0, 20);
   return v;

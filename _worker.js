@@ -36,6 +36,23 @@ export default {
       outHeaders.set('location', location.replace(BACKEND_ORIGIN, url.origin));
     }
 
+    // Cookies issued by the immutable deployment would otherwise be host-only
+    // for that deployment URL and never reach the live domain.
+    if (typeof outHeaders.getAll === 'function') {
+      const cookies = outHeaders.getAll('set-cookie');
+      if (cookies.length) {
+        const backendHost = new URL(BACKEND).host;
+        outHeaders.delete('set-cookie');
+        for (const cookie of cookies) {
+          let rewritten = cookie.split('Domain=' + backendHost).join('Domain=' + url.host);
+          if (!/;\s*Domain=/i.test(rewritten)) {
+            rewritten += '; Domain=' + url.host;
+          }
+          outHeaders.append('set-cookie', rewritten);
+        }
+      }
+    }
+
     return new Response(res.body, {
       status: res.status,
       statusText: res.statusText,

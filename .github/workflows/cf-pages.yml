@@ -1,0 +1,54 @@
+name: Cloudflare Pages helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'probe or deploy'
+        required: true
+        default: 'probe'
+        type: choice
+        options:
+          - probe
+          - deploy
+      branch:
+        description: 'Deployment branch (main = production)'
+        required: false
+        default: 'main'
+        type: string
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Probe Cloudflare
+        if: inputs.mode == 'probe'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/scripts/cf-probe.mjs
+
+      - name: Upload probe result
+        if: inputs.mode == 'probe'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cf-probe
+          path: cf-probe.json
+
+      - name: Deploy static assets
+        if: inputs.mode == 'deploy'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_BRANCH: ${{ inputs.branch }}
+        run: bash .github/scripts/deploy.sh

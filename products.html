@@ -478,6 +478,8 @@
         var nodes = document.querySelectorAll('[data-zh]');
         for (var i = 0; i < nodes.length; i++) {
           var n = nodes[i];
+          // 跳过含子元素的节点：直接赋值 textContent 会连图标/徽标一起删掉（如 #noticeBadge）
+          if (n.children && n.children.length > 0) continue;
           var spec = n.getAttribute('data-' + L);
           var txt = spec != null ? spec : (n.getAttribute('data-en') || n.getAttribute('data-zh'));
           if (txt != null) n.textContent = txt;
@@ -543,7 +545,9 @@
           var card = b.closest('.prod-card');
           var on = urls.indexOf(card.getAttribute('data-pin-url')) >= 0;
           b.classList.toggle('pinned', on);
-          b.textContent = on ? '' : '';
+          // 修复（2026-11-19）：旧代码 b.textContent = on ? '' : '' 会把星标 <i class="ic"> 清空，
+          // 导致 26 张产品卡的「固定」按钮全部消失。按钮图标须始终存在，靠 .pinned 控制高亮。
+          if (!b.querySelector('.ic')) b.innerHTML = '<i class="ic" data-ic="star" aria-hidden="true"></i>';
           b.setAttribute('aria-label', on ? '取消固定' : '固定');
         });
       }
@@ -801,6 +805,7 @@
   <script src="scroll-keys.js?v=20261014b" defer></script>
 <script src="/assets/toast.js?v=20261030a" defer></script>
   <script src="assets/ui-kit.js?v=20261109a" data-uikit="lazy,keys,skeleton,sw"></script>
+  <script src="assets/topics.js?v=20261202a" defer></script>
 </body>
 </html>
 

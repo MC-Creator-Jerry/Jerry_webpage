@@ -584,6 +584,8 @@
       <a href="about.html" data-zh="关于" data-en="About">关于</a>
       <a href="guestbook/" data-zh="留言板" data-en="Guestbook">留言板</a>
       <a href="globalsearch/">全站搜索</a>
+      <a href="wiki/">知识库公开版</a>
+      <a href="tools/image.html">图片托管</a>
       <a href="achievements/">我的勋章</a>
       <a href="contact.html" data-zh="联系与建议" data-en="Contact">联系与建议</a>
     </div>
@@ -634,6 +636,8 @@
         var nodes = document.querySelectorAll('[data-zh]');
         for (var i = 0; i < nodes.length; i++) {
           var n = nodes[i];
+          // 跳过含子元素的节点：直接赋值 textContent 会连图标/徽标一起删掉（如 #noticeBadge）
+          if (n.children && n.children.length > 0) continue;
           var spec = n.getAttribute('data-' + L);
           var txt = spec != null ? spec : (n.getAttribute('data-en') || n.getAttribute('data-zh'));
           if (txt != null) n.textContent = txt;
@@ -830,6 +834,7 @@
 <script src="/assets/toast.js?v=20261030a" defer></script>
 <script src="assets/qrcode.js?v=20261108"></script>
   <script src="assets/ui-kit.js?v=20261109a" data-uikit="lazy,keys,skeleton,sw"></script>
+  <script src="assets/topics.js?v=20261202a" defer></script>
 </body>
 </html>
 

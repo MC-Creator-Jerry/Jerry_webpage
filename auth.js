@@ -313,6 +313,9 @@
 
   // ← 填入 GitHub OAuth App 的 Client ID；为空则视为未配置（按钮隐藏）
   var CLIENT_ID = 'Ov23ctu9zRxIQ0o0uxiJ';
+  // API/OAuth 固定指向生产主站（GH 镜像/preview 域名回调会被 GitHub OAuth 拒绝）。
+  // 集中为单一常量，换域名只需改这一处；行为与原先硬编码完全一致。
+  var AUTH_ORIGIN = 'https://mc-creator-jerry-webpage.pages.dev';
 
   var KEYS = { lang: 'xl_lang', theme: 'xl_theme', font: 'xl_font', radius: 'xl_radius', autosave: 'xl_autosave', barmode: 'xl_barmode', avatarmode: 'xl_avatarmode', searchbox: 'xl_searchbox' };
   function get(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
@@ -368,7 +371,7 @@
     var login = user && user.login;
     // 头像统一走「自己的 Cloudflare 域名」端点：浏览器不再直连 GitHub 头像服务器，
     // 与网站本体同源可达性一致（网络差时也能出图）。
-    var AVATAR_API = 'https://mc-creator-jerry-webpage.pages.dev/api/avatar?login=';
+    var AVATAR_API = AUTH_ORIGIN + '/api/avatar?login=';
     var src = (user && user.cloud_avatar_url) || (user && user.avatar_url) ||
       (login ? AVATAR_API + encodeURIComponent(login) : '');
     img.onerror = function () { this.onerror = null; this.src = login ? initialAvatarSvg(login) : DEFAULT_AVATAR; };
@@ -422,7 +425,7 @@
     clearMeCache();
     try { sessionStorage.setItem('gh_oauth_state', state); } catch (x) {}
     var url = 'https://github.com/login/oauth/authorize?client_id=' + encodeURIComponent(CLIENT_ID) +
-      '&redirect_uri=' + encodeURIComponent('https://mc-creator-jerry-webpage.pages.dev/api/callback') +
+      '&redirect_uri=' + encodeURIComponent(AUTH_ORIGIN + '/api/callback') +
       '&scope=' + encodeURIComponent('read:user user:email') +
       '&state=' + encodeURIComponent(state);
     window.location.href = url;
@@ -746,13 +749,15 @@
           (document.body || document.documentElement).appendChild(gsvg);
         }
         var av = u.cloud_avatar_url || u.avatar_url ||
-          (u.login ? 'https://mc-creator-jerry-webpage.pages.dev/api/avatar?login=' + encodeURIComponent(u.login) : '') ||
+          (u.login ? AUTH_ORIGIN + '/api/avatar?login=' + encodeURIComponent(u.login) : '') ||
           DEFAULT_AVATAR;
+        // 安全：头像 URL 用户可控，限制协议并转义，防止注入 src 属性
+        var avSafe = /^(https?:\/\/|data:image\/)/i.test(av) ? esc(av) : DEFAULT_AVATAR;
         card.innerHTML =
           '<div class="hc-top">' +
             '<div class="hc-top-left">' +
               '<div class="hc-idrow">' +
-                '<div class="hc-avatar"><img id="hcAvatarImg" src="' + av + '" alt=""></div>' +
+                '<div class="hc-avatar"><img id="hcAvatarImg" src="' + avSafe + '" alt=""></div>' +
                 '<div class="hc-idtext">' +
                   '<div class="hc-name">' + esc(u.display_name || u.login) + '</div>' +
                   '<div class="hc-login">@' + esc(u.login) + (u.isAdmin ? ' · ' + t('管理员', 'Admin') : '') +
@@ -1021,7 +1026,7 @@
   }
 
   // 固定回调到 CF 生产主站；避免 GH 镜像 / preview 子域名因 origin 不同被 GitHub OAuth 拒绝
-  var REDIRECT = 'https://mc-creator-jerry-webpage.pages.dev/api/callback';
+  var REDIRECT = AUTH_ORIGIN + '/api/callback';
   function randState() {
     var a = new Uint8Array(16);
     (window.crypto || window.msCrypto).getRandomValues(a);

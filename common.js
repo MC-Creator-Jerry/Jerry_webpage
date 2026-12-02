@@ -91,6 +91,8 @@
   try {
     if (sessionStorage.getItem(KEY) === '1') {
       sessionStorage.removeItem(KEY);
+      // 若开场 boot loader 仍在（站间跳转/首次加载重叠），跳过导航进度条，避免双层白屏叠加闪烁
+      if (document.documentElement.classList.contains('xl-booting')) return;
       animate();
     }
   } catch (e) {}
@@ -379,7 +381,7 @@ window.XLMedia = (function () {
       if (!bar || bar.querySelector('.xl-search') || bar.querySelector('.xl-dm')) return;
       var form = document.createElement('form');
       form.className = 'xl-search';
-      form.setAttribute('action', '/search/');
+      form.setAttribute('action', (typeof sitePrefix === 'function' ? sitePrefix() : '') + 'search/');
       form.method = 'get';
       var inp = document.createElement('input');
       inp.type = 'search'; inp.name = 'q'; inp.className = 'xl-search-input';
@@ -527,8 +529,10 @@ window.XLMedia = (function () {
       if (users.length) {
         var sh = document.createElement('div'); sh.className = 'xsp-sec'; sh.textContent = '用户'; panel.appendChild(sh);
         users.forEach(function (u) {
+          // 安全：login 可能来自邮箱登录（含引号/括号），先序列化为 JS 字符串字面量再放进内联事件，避免属性逃逸。
+          var safelogin = JSON.stringify(String(u.login || '')).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           panel.appendChild(row(pre + 'personal_profile/?user=' + encodeURIComponent(u.login),
-            '<img src="https://mc-creator-jerry-webpage.pages.dev/api/avatar?login=' + encodeURIComponent(u.login) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=window.xlInitialAvatar(\'' + u.login + '\')">' +
+            '<img src="https://mc-creator-jerry-webpage.pages.dev/api/avatar?login=' + encodeURIComponent(u.login) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=window.xlInitialAvatar(' + safelogin + ')">' +
             '<div class="xsp-main"><div class="xsp-t">@' + hl(u.login, q) + '</div>' +
             '<div class="xsp-sub">' + hl((u.name !== u.login ? u.name : '') + (u.bio ? ' · ' + u.bio : ''), q) + '</div></div>'));
         });

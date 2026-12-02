@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>知识库 · 公开版 | 小蓝页</title>
+<meta name="description" content="Jerry 个人知识库的公开概念索引，可按词条检索与跳转双链。">
+<meta property="og:title" content="知识库 · 公开版 | 小蓝页">
+<meta property="og:description" content="个人知识库的公开概念索引">
+<meta property="og:type" content="website">
+<link rel="icon" href="../favicon.svg">
+<style>
+:root{--bg:#f6f8fc;--card:#fff;--ink:#1c2434;--muted:#6b7688;--line:#e3e9f2;--accent:#2f6fed;--soft:#eaf1ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 48px}
+header.top{background:linear-gradient(180deg,#fff,var(--bg));border-bottom:1px solid var(--line);padding:22px 0 18px;margin-bottom:18px}
+.top .wrap{padding-bottom:0}
+.crumb{font-size:13px;color:var(--muted);margin-bottom:8px}
+h1{margin:0;font-size:26px;letter-spacing:.5px}
+.sub{color:var(--muted);font-size:13px;margin-top:6px}
+details.note{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 13px;font-size:13px;color:var(--muted)}
+details.note summary{cursor:pointer;color:var(--ink);font-weight:600;outline:none}
+details.note p{margin:8px 0 0}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+#q{flex:1;min-width:220px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:15px;outline:none}
+#q:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+#count{font-size:13px;color:var(--muted);min-width:120px;text-align:right}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--muted);cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:minmax(280px,38%) 1fr;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#list{max-height:640px;overflow:auto}
+.item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 14px;cursor:pointer;color:var(--ink);font-size:14px}
+.item:hover,.item.on{background:var(--soft)}
+.item .t{font-weight:600;display:block}
+.item .s{color:var(--muted);font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+#more{display:block;width:100%;border:0;background:var(--card);padding:11px;color:var(--accent);cursor:pointer;font-size:13px}
+#detail{padding:18px 20px;min-height:420px}
+#detail h2{margin:0 0 4px;font-size:21px}
+#detail .meta{color:var(--muted);font-size:12px;margin-bottom:14px}
+#detail .body{white-space:pre-wrap;word-break:break-word;font-size:14.5px}
+.lk{color:var(--accent);cursor:pointer;border-bottom:1px dashed var(--accent)}
+.src{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+.rel{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.rel a{background:var(--soft);border-radius:999px;padding:3px 10px;font-size:12px}
+.empty{color:var(--muted);padding:26px 14px;text-align:center}
+.spin{color:var(--muted);padding:30px;text-align:center}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:22px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#list{max-height:300px}#count{text-align:left}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="crumb"><a href="../">← 返回小蓝页</a> · <a href="../products.html">产品</a></div>
+  <h1>知识库 · 公开版</h1>
+  <div class="sub" id="sub">正在载入词条索引…</div>
+  <details class="note"><summary>关于这份公开版（点开看范围与免责说明）</summary>
+    <p>这里只公开个人知识库 <code>wiki/concepts/</code> 中已经过滤掉私人信息、且带有来源标注的概念条目；<code>wiki/sources/</code>（原始资料摘要）与 <code>wiki/entities/</code>（人物 / 工具）一律不公开。内容是自动编译的学习笔记，可能存在未核校或并存的不同说法，仅供检索参考，不作为权威结论。页面内的双链只在本公开集内跳转，未公开的条目不会显示正文。</p>
+  </details>
+</div></header>
+
+<div class="wrap">
+  <div class="tools"><input id="q" type="search" placeholder="搜索词条，例如：A-Level、动态规划、胰岛素…" autocomplete="off" aria-label="搜索词条"><span id="count"></span></div>
+  <div class="chips" id="chips"></div>
+  <div class="grid">
+    <div class="panel"><div id="list"><div class="spin">正在载入…</div></div><button id="more" hidden>加载更多</button></div>
+    <div class="panel" id="detail"><div class="empty">从左侧选一个词条，或直接搜索。</div></div>
+  </div>
+  <footer>公开版由知识库增量编译生成 · 不改动原库 · <a href="../privacy/">隐私政策</a></footer>
+</div>
+
+<script>
+(function () {
+  var DATA = null, MAP = {}, VIEW = [], SHOWN = 0, PAGE = 40, FILTER = 'all', CUR = '';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s); };
+
+  function group(t) {
+    var c = esc(t).charAt(0).toUpperCase();
+    if (/[0-9]/.test(c)) return 'num';
+    if (/[A-F]/.test(c)) return 'af';
+    if (/[G-M]/.test(c)) return 'gm';
+    if (/[N-S]/.test(c)) return 'ns';
+    if (/[T-Z]/.test(c)) return 'tz';
+    if (/[\u4e00-\u9fa5]/.test(c)) return 'zh';
+    return 'other';
+  }
+
+  function renderBody(text, box) {
+    box.textContent = '';
+    var parts = String(text || '').split(/(\[\[[^\]]+\]\])/g);
+    parts.forEach(function (p) {
+      var m = /^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/.exec(p);
+      if (!m) { if (p) box.appendChild(document.createTextNode(p)); return; }
+      var name = m[1].trim();
+      var a = document.createElement('a');
+      a.className = 'lk'; a.textContent = name; a.href = '#' + encodeURIComponent(name);
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (MAP[name]) open(name);
+        else { a.title = '该条目未收录在公开版'; flash('「' + name + '」不在公开范围内'); }
+      });
+      box.appendChild(a);
+    });
+  }
+
+  function flash(msg) {
+    var m = $('meta'); if (!m) return;
+    m.textContent = msg;
+    setTimeout(function () { if (CUR) $('meta').textContent = '公开概念条目 · 来源见文末'; }, 2200);
+  }
+
+  function open(title) {
+    var it = MAP[title]; if (!it) return;
+    CUR = title;
+    var d = $('detail'); d.textContent = '';
+    var h = document.createElement('h2'); h.textContent = title; d.appendChild(h);
+    var meta = document.createElement('div'); meta.className = 'meta'; meta.id = 'meta';
+    meta.textContent = '公开概念条目 · 来源见文末'; d.appendChild(meta);
+    var body = document.createElement('div'); body.className = 'body'; renderBody(it[1], body); d.appendChild(body);
+    if (it[2]) { var s = document.createElement('div'); s.className = 'src'; s.textContent = '来源：' + it[2]; d.appendChild(s); }
+    var links = (it[3] || '').split('|').filter(Boolean);
+    if (links.length) {
+      var rel = document.createElement('div'); rel.className = 'rel';
+      links.forEach(function (n) {
+        var a = document.createElement('a'); a.href = '#' + encodeURIComponent(n); a.textContent = n;
+        if (!MAP[n]) a.style.opacity = '.55';
+        a.addEventListener('click', function (e) { e.preventDefault(); if (MAP[n]) open(n); else flash('「' + n + '」不在公开范围内'); });
+        rel.appendChild(a);
+      });
+      d.appendChild(rel);
+    }
+    try { location.hash = '#' + encodeURIComponent(title); } catch (e) {}
+    Array.prototype.forEach.call(document.querySelectorAll('.item'), function (el) {
+      el.classList.toggle('on', el.getAttribute('data-t') === title);
+    });
+  }
+
+  function excerpt(s) { return esc(s).replace(/\s+/g, ' ').slice(0, 90); }
+
+  function draw(reset) {
+    var box = $('list');
+    if (reset) { box.textContent = ''; SHOWN = 0; }
+    var slice = VIEW.slice(SHOWN, SHOWN + PAGE);
+    if (!slice.length && !SHOWN) { box.innerHTML = '<div class="empty">没有匹配的词条</div>'; }
+    slice.forEach(function (it) {
+      var b = document.createElement('button'); b.className = 'item'; b.setAttribute('data-t', it[0]);
+      var t = document.createElement('span'); t.className = 't'; t.textContent = it[0];
+      var s = document.createElement('span'); s.className = 's'; s.textContent = excerpt(it[1]);
+      b.appendChild(t); b.appendChild(s);
+      b.addEventListener('click', function () { open(it[0]); });
+      box.appendChild(b);
+    });
+    SHOWN += slice.length;
+    $('more').hidden = SHOWN >= VIEW.length;
+    $('count').textContent = VIEW.length + ' / ' + DATA.published + ' 条';
+  }
+
+  function apply() {
+    var q = $('q').value.trim().toLowerCase();
+    VIEW = DATA.items.filter(function (it) {
+      if (FILTER !== 'all' && group(it[0]) !== FILTER) return false;
+      if (!q) return true;
+      if (it[0].toLowerCase().indexOf(q) >= 0) return true;
+      return it[1].toLowerCase().indexOf(q) >= 0;
+    });
+    draw(true);
+  }
+
+  var CHIPS = [['all', '全部'], ['num', '0-9'], ['af', 'A-F'], ['gm', 'G-M'], ['ns', 'N-S'], ['tz', 'T-Z'], ['zh', '中文'], ['other', '其他']];
+  CHIPS.forEach(function (c) {
+    var b = document.createElement('button'); b.className = 'chip' + (c[0] === 'all' ? ' on' : ''); b.textContent = c[1];
+    b.addEventListener('click', function () {
+      FILTER = c[0];
+      Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (x) { x.classList.remove('on'); });
+      b.classList.add('on'); apply();
+    });
+    $('chips').appendChild(b);
+  });
+
+  $('more').addEventListener('click', function () { draw(false); });
+  var timer = null;
+  $('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 140); });
+  window.addEventListener('hashchange', function () {
+    var t = decodeURIComponent(location.hash.slice(1)); if (t && MAP[t]) open(t);
+  });
+
+  fetch('./data.json', { cache: 'no-cache' }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+  }).then(function (d) {
+    DATA = d;
+    d.items.forEach(function (it) { MAP[it[0]] = it; });
+    $('sub').textContent = '已公开 ' + d.published.toLocaleString('zh-CN') + ' 条概念 · 更新于 ' + d.generated + ' · ' + d.scope;
+    apply();
+    var t = decodeURIComponent(location.hash.slice(1));
+    if (t && MAP[t]) open(t);
+  }).catch(function (e) {
+    $('list').innerHTML = '<div class="empty">索引载入失败：' + esc(e.message) + '</div>';
+    $('sub').textContent = '索引暂时不可用';
+  });
+})();
+</script>
+</body>
+</html>

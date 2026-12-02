@@ -2,10 +2,6 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/about.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/activity/index.html</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://mc-creator-jerry-webpage.pages.dev/admin/ban/index.html</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://mc-creator-jerry-webpage.pages.dev/admin/feedback/index.html</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://mc-creator-jerry-webpage.pages.dev/admin/reports/index.html</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://mc-creator-jerry-webpage.pages.dev/admin/sponsors/index.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/blog/cleanopt-release-notes.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/blog/index.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/contact.html</loc><changefreq>daily</changefreq></url>
@@ -38,10 +34,11 @@
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/search_user/index.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/settings/homepage.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/settings/index.html</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://mc-creator-jerry-webpage.pages.dev/stats/index.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/sub-blog/index.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/subscribe/index.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/support/index.html</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/globalsearch/</loc><changefreq>daily</changefreq></url>
   <url><loc>https://mc-creator-jerry-webpage.pages.dev/achievements/</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://mc-creator-jerry-webpage.pages.dev/wiki/</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://mc-creator-jerry-webpage.pages.dev/tools/image.html</loc><changefreq>monthly</changefreq></url>
 </urlset>

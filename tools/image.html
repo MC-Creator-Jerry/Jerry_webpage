@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>图片托管 · 共用图床 | 小蓝页</title>
+<meta name="description" content="上传图片并获取稳定的公开链接，可在站群各页面直接引用。">
+<meta property="og:title" content="图片托管 · 共用图床 | 小蓝页">
+<link rel="icon" href="../favicon.svg">
+<style>
+:root{--bg:#f6f8fc;--card:#fff;--ink:#1c2434;--muted:#6b7688;--line:#e3e9f2;--accent:#2f6fed;--soft:#eaf1ff;--ok:#18864b;--err:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:820px;margin:0 auto;padding:0 16px 48px}
+header.top{background:linear-gradient(180deg,#fff,var(--bg));border-bottom:1px solid var(--line);padding:22px 0 18px;margin-bottom:18px}
+.crumb{font-size:13px;color:var(--muted);margin-bottom:8px}
+h1{margin:0;font-size:26px}.sub{color:var(--muted);font-size:13px;margin-top:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 12px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:26px 14px;text-align:center;cursor:pointer;color:var(--muted);transition:.15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+.drop input{display:none}
+.btn{border:0;background:var(--accent);color:#fff;border-radius:9px;padding:9px 16px;font-size:14px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}.btn.ghost{background:var(--soft);color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:12px;display:none}
+#bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.msg{font-size:13px;margin-top:10px}.msg.ok{color:var(--ok)}.msg.err{color:var(--err)}
+#preview{max-width:100%;max-height:220px;border-radius:8px;margin-top:12px;display:none}
+code.url{display:block;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;word-break:break-all;font-size:12.5px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:12px}
+.grid a{border:1px solid var(--line);border-radius:8px;overflow:hidden;display:block}
+.grid img{width:100%;height:96px;object-fit:cover;display:block;background:var(--bg)}
+.grid span{display:block;font-size:11px;color:var(--muted);padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details{margin-top:12px;font-size:13px;color:var(--muted)}details summary{cursor:pointer;color:var(--ink);font-weight:600}
+.empty{color:var(--muted);font-size:13px}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:22px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="crumb"><a href="../">← 返回小蓝页</a> · <a href="../products.html">产品</a> · <a href="../wiki/">知识库公开版</a></div>
+  <h1>图片托管 · 共用图床</h1>
+  <div class="sub">上传图片，拿到一条稳定的公开链接，站群各页面都能用 &lt;img src&gt; 直接引用。</div>
+</div></header>
+
+<div class="wrap">
+  <div class="card" id="gate"><div class="empty" id="gateText">正在确认登录状态…</div></div>
+
+  <div class="card" id="main" hidden>
+    <h2>上传图片</h2>
+    <label class="drop" id="drop">点击选择，或把图片拖到这里<br><small>PNG / JPEG / WebP / GIF / AVIF · 单张 ≤ 10MB · 每天 30 张</small>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif">
+    </label>
+    <img id="preview" alt="预览">
+    <div id="bar"><i></i></div>
+    <div class="row"><button class="btn" id="go" disabled>上传并获取链接</button><span class="empty" id="fname"></span></div>
+    <div class="msg" id="msg"></div>
+    <div id="result" hidden><code class="url" id="url"></code><div class="row"><button class="btn ghost" id="copy">复制链接</button><button class="btn ghost" id="copyMd">复制 Markdown</button></div></div>
+    <details><summary>使用与限制说明</summary>
+      <p>图片会存入私有对象存储，通过本站 <code>/img/&lt;id&gt;</code> 公开读取；链接长期有效、不会过期，请勿上传含个人信息或不宜公开的内容。上传需登录，单张 ≤10MB，每人每天 30 张；SVG / HTML 不在允许范围内。桶的跨域规则收紧后，本页直传仍可正常使用。</p>
+    </details>
+  </div>
+
+  <div class="card" id="recentCard" hidden><h2>最近上传</h2><div id="recent" class="empty">载入中…</div></div>
+  <footer>共用图床由小蓝页提供 · <a href="../privacy/">隐私政策</a></footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var MIME = { 'image/png': 1, 'image/jpeg': 1, 'image/webp': 1, 'image/gif': 1, 'image/avif': 1 };
+  var MAX = 10 * 1024 * 1024, FILE = null, LAST_URL = '';
+
+  function msg(text, cls) { var m = $('msg'); m.textContent = text || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+  function busy(on) { $('go').disabled = on || !FILE; $('bar').style.display = on ? 'block' : 'none'; }
+  function progress(p) { $('bar').firstElementChild.style.width = p + '%'; }
+
+  fetch('../api/me', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (me) {
+    if (!me || !me.login) {
+      $('gateText').innerHTML = '需要先登录才能使用图床。请到 <a href="../">小蓝页首页</a> 登录后回来。';
+      return;
+    }
+    $('gate').hidden = true; $('main').hidden = false; $('recentCard').hidden = false;
+    loadRecent();
+  }).catch(function () {
+    $('gateText').textContent = '登录状态检查失败，请刷新页面重试。';
+  });
+
+  function pick(f) {
+    FILE = null; $('preview').hidden = true; $('result').hidden = true; msg('');
+    if (!f) return;
+    if (!MIME[f.type]) { msg('不支持的图片格式（仅 PNG / JPEG / WebP / GIF / AVIF）', 'err'); return; }
+    if (f.size > MAX) { msg('图片超过 10MB，请压缩后再传', 'err'); return; }
+    FILE = f;
+    $('fname').textContent = f.name + ' · ' + (f.size / 1024 / 1024).toFixed(2) + ' MB';
+    var r = new FileReader();
+    r.onload = function () { $('preview').src = r.result; $('preview').hidden = false; };
+    r.readAsDataURL(f);
+    $('go').disabled = false;
+  }
+
+  $('file').addEventListener('change', function (e) { pick(e.target.files && e.target.files[0]); });
+  ['dragenter', 'dragover'].forEach(function (n) {
+    $('drop').addEventListener(n, function (e) { e.preventDefault(); $('drop').classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (n) {
+    $('drop').addEventListener(n, function (e) { e.preventDefault(); $('drop').classList.remove('over'); });
+  });
+  $('drop').addEventListener('drop', function (e) { pick(e.dataTransfer.files && e.dataTransfer.files[0]); });
+
+  function put(url, file) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('PUT', url, true);
+      x.upload.onprogress = function (e) { if (e.lengthComputable) progress(Math.round(e.loaded / e.total * 100)); };
+      x.onload = function () { x.status >= 200 && x.status < 300 ? resolve() : reject(new Error('直传失败 HTTP ' + x.status)); };
+      x.onerror = function () { reject(new Error('网络错误，直传失败')); };
+      x.send(file);
+    });
+  }
+
+  $('go').addEventListener('click', async function () {
+    if (!FILE) return;
+    busy(true); progress(0); msg('正在申请上传票据…'); $('result').hidden = true;
+    try {
+      var t = await fetch('../api/image/ticket', {
+        method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mime: FILE.type, sizeBytes: FILE.size, fileName: FILE.name })
+      });
+      var tj = await t.json();
+      if (!tj.ok) throw new Error(tj.message || ('取票失败：' + (tj.error || t.status)));
+      msg('正在直传图片…');
+      try { await put(tj.putUrl, FILE); }
+      catch (e) { await put(tj.putUrl, FILE); }  // 网络抖动重试一次，不重新取票
+      progress(100); msg('正在确认入库…');
+      var c = await fetch('../api/image/complete', {
+        method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: tj.id })
+      });
+      var cj = await c.json();
+      if (!cj.ok) throw new Error(cj.message || ('入库失败：' + (cj.error || c.status)));
+      LAST_URL = cj.url;
+      $('url').textContent = LAST_URL; $('result').hidden = false;
+      msg('上传完成，链接已生成', 'ok'); loadRecent();
+    } catch (e) { msg(String(e.message || e), 'err'); }
+    busy(false);
+  });
+
+  function copy(s) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(s);
+    var ta = document.createElement('textarea'); ta.value = s; document.body.appendChild(ta);
+    ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); return Promise.resolve();
+  }
+  $('copy').addEventListener('click', function () { copy(LAST_URL).then(function () { msg('链接已复制', 'ok'); }); });
+  $('copyMd').addEventListener('click', function () { copy('![](' + LAST_URL + ')').then(function () { msg('Markdown 已复制', 'ok'); }); });
+
+  function loadRecent() {
+    // 超时兜底：慢网/接口挂起时不要一直停在「载入中…」
+    var to = setTimeout(function () {
+      if ($('recent') && $('recent').textContent.indexOf('载入中') >= 0) $('recent').textContent = '最近上传载入超时，请刷新页面重试。';
+    }, 8000);
+    fetch('../api/image/list', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      clearTimeout(to);
+      var box = $('recent'); box.textContent = '';
+      var items = (d && d.items) || [];
+      if (!items.length) { box.className = 'empty'; box.textContent = '还没有上传过图片。'; return; }
+      box.className = 'grid';
+      items.slice(0, 24).forEach(function (it) {
+        var a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener';
+        var img = document.createElement('img'); img.src = it.url; img.alt = ''; img.loading = 'lazy';
+        var s = document.createElement('span'); s.textContent = new Date(it.ts).toLocaleDateString('zh-CN') + ' · ' + Math.round(it.size / 1024) + 'KB';
+        a.appendChild(img); a.appendChild(s); box.appendChild(a);
+      });
+    }).catch(function () { clearTimeout(to); $('recent').textContent = '最近上传载入失败，请刷新页面重试。'; });
+  }
+})();
+</script>
+</body>
+</html>

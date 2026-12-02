@@ -1,0 +1,19 @@
+{
+  "name": "小蓝页 · Jerry 的主页",
+  "short_name": "小蓝页",
+  "description": "小蓝页 · Jerry 的主页 — Jerry 的个人站点",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0078d4",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

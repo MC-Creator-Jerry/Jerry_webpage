@@ -261,7 +261,9 @@
 
       // 长方块保持显示，直到整块加载层淡出时与白底、「小蓝页」文字同时消失
       // HOLD 时不在此自动揭晓，交由页面在列表渲染完成后调用 window.__xlReveal()
-      if (!HOLD) setTimeout(safeReveal, 850); // 方块出现后停留，再随整块一起淡出
+      // 优化：HOLD 机制无页面启用（全仓库无 __xlHoldReveal 设置），850ms 固定停留让快网白等。
+      // 改为方块入场后短暂停留即揭晓；2400/3200ms 兜底保持不变，慢网/异常仍安全。
+      if (!HOLD) setTimeout(safeReveal, 180);
     }
   }
 

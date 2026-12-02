@@ -1,0 +1,491 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Jerry 的网站 · 全站动态</title>
+    <link>https://mc-creator-jerry-webpage.pages.dev</link>
+    <description>茶馆、片屿、书栈、音乐电台与每日要闻的最新内容</description>
+    <language>zh-CN</language>
+    <lastBuildDate>Wed, 02 Dec 2026 12:55:47 GMT</lastBuildDate>
+    <atom:link href="https://mc-creator-jerry-webpage.pages.dev/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>[每日要闻] 2026-12-01 全球要闻</title>
+      <link>https://mc-creator-jerry.github.io/daily-news/2026-12-01.html</link>
+      <guid isPermaLink="false">news:1796086800000:2026-12-01 全球要闻</guid>
+      <pubDate>Tue, 01 Dec 2026 01:00:00 GMT</pubDate>
+      <category>日报</category>
+      <description>每日 09:00 自动更新 · 中英双语</description>
+    </item>
+    <item>
+      <title>[每日要闻] 2026-11-26 全球要闻</title>
+      <link>https://mc-creator-jerry.github.io/daily-news/2026-11-26.html</link>
+      <guid isPermaLink="false">news:1795654800000:2026-11-26 全球要闻</guid>
+      <pubDate>Thu, 26 Nov 2026 01:00:00 GMT</pubDate>
+      <category>日报</category>
+      <description>每日 09:00 自动更新 · 中英双语</description>
+    </item>
+    <item>
+      <title>[每日要闻] 2026-11-25 全球要闻</title>
+      <link>https://mc-creator-jerry.github.io/daily-news/2026-11-25.html</link>
+      <guid isPermaLink="false">news:1795568400000:2026-11-25 全球要闻</guid>
+      <pubDate>Wed, 25 Nov 2026 01:00:00 GMT</pubDate>
+      <category>日报</category>
+      <description>每日 09:00 自动更新 · 中英双语</description>
+    </item>
+    <item>
+      <title>[每日要闻] 2026-11-22 全球要闻</title>
+      <link>https://mc-creator-jerry.github.io/daily-news/2026-11-22.html</link>
+      <guid isPermaLink="false">news:1795309200000:2026-11-22 全球要闻</guid>
+      <pubDate>Sun, 22 Nov 2026 01:00:00 GMT</pubDate>
+      <category>日报</category>
+      <description>每日 09:00 自动更新 · 中英双语</description>
+    </item>
+    <item>
+      <title>[每日要闻] 2026-11-21 全球要闻</title>
+      <link>https://mc-creator-jerry.github.io/daily-news/2026-11-21.html</link>
+      <guid isPermaLink="false">news:1795222800000:2026-11-21 全球要闻</guid>
+      <pubDate>Sat, 21 Nov 2026 01:00:00 GMT</pubDate>
+      <category>日报</category>
+      <description>每日 09:00 自动更新 · 中英双语</description>
+    </item>
+    <item>
+      <title>[音乐电台] Beach Party</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792378800000:Beach Party</guid>
+      <pubDate>Mon, 19 Oct 2026 03:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Dirt Rhodes</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792375200000:Dirt Rhodes</guid>
+      <pubDate>Mon, 19 Oct 2026 02:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Decisions</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792371600000:Decisions</guid>
+      <pubDate>Mon, 19 Oct 2026 01:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Honey Bee</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792368000000:Honey Bee</guid>
+      <pubDate>Mon, 19 Oct 2026 00:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Carnivale Intrigue</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792364400000:Carnivale Intrigue</guid>
+      <pubDate>Sun, 18 Oct 2026 23:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Twisted</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792360800000:Twisted</guid>
+      <pubDate>Sun, 18 Oct 2026 22:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Guzheng City</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792357200000:Guzheng City</guid>
+      <pubDate>Sun, 18 Oct 2026 21:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Basic Implosion</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792353600000:Basic Implosion</guid>
+      <pubDate>Sun, 18 Oct 2026 20:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Lobby Time</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792350000000:Lobby Time</guid>
+      <pubDate>Sun, 18 Oct 2026 19:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Blippy Trance</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792346400000:Blippy Trance</guid>
+      <pubDate>Sun, 18 Oct 2026 18:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Hall of the Mountain King</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792342800000:Hall of the Mountain King</guid>
+      <pubDate>Sun, 18 Oct 2026 17:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Royal Coupling</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792339200000:Royal Coupling</guid>
+      <pubDate>Sun, 18 Oct 2026 16:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Pleasant Porridge</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792335600000:Pleasant Porridge</guid>
+      <pubDate>Sun, 18 Oct 2026 15:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Fanfare for Space</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792332000000:Fanfare for Space</guid>
+      <pubDate>Sun, 18 Oct 2026 14:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Nonstop</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792328400000:Nonstop</guid>
+      <pubDate>Sun, 18 Oct 2026 13:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Come Play with Me</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792324800000:Come Play with Me</guid>
+      <pubDate>Sun, 18 Oct 2026 12:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Onion Capers</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792321200000:Onion Capers</guid>
+      <pubDate>Sun, 18 Oct 2026 11:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Digya</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792317600000:Digya</guid>
+      <pubDate>Sun, 18 Oct 2026 10:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Dvorak Polka</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792314000000:Dvorak Polka</guid>
+      <pubDate>Sun, 18 Oct 2026 09:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Holiday Weasel</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792310400000:Holiday Weasel</guid>
+      <pubDate>Sun, 18 Oct 2026 08:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Stealth Groover</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792306800000:Stealth Groover</guid>
+      <pubDate>Sun, 18 Oct 2026 07:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Nile&apos;s Blues</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792303200000:Nile&apos;s Blues</guid>
+      <pubDate>Sun, 18 Oct 2026 06:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Rising</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792299600000:Rising</guid>
+      <pubDate>Sun, 18 Oct 2026 05:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Aces High</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792296000000:Aces High</guid>
+      <pubDate>Sun, 18 Oct 2026 04:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Cuban Sandwich</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792292400000:Cuban Sandwich</guid>
+      <pubDate>Sun, 18 Oct 2026 03:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Surf Shimmy</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792288800000:Surf Shimmy</guid>
+      <pubDate>Sun, 18 Oct 2026 02:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Ancient Mystery Waltz (Presto)</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792285200000:Ancient Mystery Waltz (Presto)</guid>
+      <pubDate>Sun, 18 Oct 2026 01:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Bummin on Tremelo</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792281600000:Bummin on Tremelo</guid>
+      <pubDate>Sun, 18 Oct 2026 00:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Poppers and Prosecco</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792278000000:Poppers and Prosecco</guid>
+      <pubDate>Sat, 17 Oct 2026 23:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Newer Wave</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792274400000:Newer Wave</guid>
+      <pubDate>Sat, 17 Oct 2026 22:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Minstrel Guild</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792270800000:Minstrel Guild</guid>
+      <pubDate>Sat, 17 Oct 2026 21:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Screen Saver</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792267200000:Screen Saver</guid>
+      <pubDate>Sat, 17 Oct 2026 20:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Starting Out Waltz Vivace</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792263600000:Starting Out Waltz Vivace</guid>
+      <pubDate>Sat, 17 Oct 2026 19:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Ashton Manor</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792260000000:Ashton Manor</guid>
+      <pubDate>Sat, 17 Oct 2026 18:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Gregorian Chant</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792256400000:Gregorian Chant</guid>
+      <pubDate>Sat, 17 Oct 2026 17:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Mary Celeste</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792252800000:Mary Celeste</guid>
+      <pubDate>Sat, 17 Oct 2026 16:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Frogs Legs Rag</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792249200000:Frogs Legs Rag</guid>
+      <pubDate>Sat, 17 Oct 2026 15:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Adding the Sun</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792245600000:Adding the Sun</guid>
+      <pubDate>Sat, 17 Oct 2026 14:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Four Beers&apos; Polka</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792242000000:Four Beers&apos; Polka</guid>
+      <pubDate>Sat, 17 Oct 2026 13:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[音乐电台] Krampus Workshop</title>
+      <link>https://jerrymusic.pages.dev/</link>
+      <guid isPermaLink="false">music:1792238400000:Krampus Workshop</guid>
+      <pubDate>Sat, 17 Oct 2026 12:00:00 GMT</pubDate>
+      <category>曲目</category>
+      <description>Kevin MacLeod</description>
+    </item>
+    <item>
+      <title>[茶馆] 关于我的反馈中心帖子专区</title>
+      <link>https://jerryteahouse.pages.dev/post/?post=1791249812616</link>
+      <guid isPermaLink="false">teahouse:1791249812616:关于我的反馈中心帖子专区</guid>
+      <pubDate>Tue, 06 Oct 2026 01:23:32 GMT</pubDate>
+      <category>帖子</category>
+      <description>欢迎来到我的反馈中心帖子专区，这里，是一个我的反馈方式，若要在此反馈，请选择专区-用户建的专区-站长的反馈中心 以发布帖子，如果有非常好的建议，或者有实实在在的Bug被你们发现的话，我（们 ）会随机发放茶馆或小蓝页的限时福利。欢迎提交建议/</description>
+    </item>
+    <item>
+      <title>[茶馆] 欢迎来到终末地专区</title>
+      <link>https://jerryteahouse.pages.dev/post/?post=1790682598507</link>
+      <guid isPermaLink="false">teahouse:1790682598507:欢迎来到终末地专区</guid>
+      <pubDate>Tue, 29 Sep 2026 11:49:58 GMT</pubDate>
+      <category>帖子</category>
+      <description>\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/\终末地/</description>
+    </item>
+    <item>
+      <title>[书栈] 哈利·波特与魔法石</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_mul7r3832p3j2u4f</link>
+      <guid isPermaLink="false">bookstation:1790681803854:哈利·波特与魔法石</guid>
+      <pubDate>Tue, 29 Sep 2026 11:36:43 GMT</pubDate>
+      <category>藏书</category>
+      <description>J.K.罗琳 · 0 章</description>
+    </item>
+    <item>
+      <title>[茶馆] 欢迎使用茶馆-心理专区功能</title>
+      <link>https://jerryteahouse.pages.dev/post/?post=1790680451381</link>
+      <guid isPermaLink="false">teahouse:1790680451381:欢迎使用茶馆-心理专区功能</guid>
+      <pubDate>Tue, 29 Sep 2026 11:14:11 GMT</pubDate>
+      <category>帖子</category>
+      <description>这里是心理专区，你可以说出你心中的苦恼，在此专区，你发布的帖子不会被其他人看到你的身份。 随时欢迎使用 ------站长 MC-Creator-Jerry</description>
+    </item>
+    <item>
+      <title>[书栈] 三国演义</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhsantv0x4z0t01</link>
+      <guid isPermaLink="false">bookstation:1790679573434:三国演义</guid>
+      <pubDate>Tue, 29 Sep 2026 10:59:33 GMT</pubDate>
+      <category>藏书</category>
+      <description>罗贯中 · 120 章</description>
+    </item>
+    <item>
+      <title>[书栈] 红楼梦</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhs87v33d4m5f10</link>
+      <guid isPermaLink="false">bookstation:1790390417871:红楼梦</guid>
+      <pubDate>Sat, 26 Sep 2026 02:40:17 GMT</pubDate>
+      <category>藏书</category>
+      <description>曹雪芹 · 120 章</description>
+    </item>
+    <item>
+      <title>[书栈] 德古拉</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhrl4184m2p6k5u</link>
+      <guid isPermaLink="false">bookstation:1790389339820:德古拉</guid>
+      <pubDate>Sat, 26 Sep 2026 02:22:19 GMT</pubDate>
+      <category>藏书</category>
+      <description>布拉姆·斯托克 (Bram Stoker) · 27 章</description>
+    </item>
+    <item>
+      <title>[书栈] 双城记</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhrkke96l681r3p</link>
+      <guid isPermaLink="false">bookstation:1790389314369:双城记</guid>
+      <pubDate>Sat, 26 Sep 2026 02:21:54 GMT</pubDate>
+      <category>藏书</category>
+      <description>查尔斯·狄更斯 (Charles Dickens) · 45 章</description>
+    </item>
+    <item>
+      <title>[书栈] 爱丽丝梦游仙境</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhrk3c5166r1w1t</link>
+      <guid isPermaLink="false">bookstation:1790389292261:爱丽丝梦游仙境</guid>
+      <pubDate>Sat, 26 Sep 2026 02:21:32 GMT</pubDate>
+      <category>藏书</category>
+      <description>刘易斯·卡罗尔 (Lewis Carroll) · 12 章</description>
+    </item>
+    <item>
+      <title>[书栈] 科学怪人</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhrk07d093c4l01</link>
+      <guid isPermaLink="false">bookstation:1790389288201:科学怪人</guid>
+      <pubDate>Sat, 26 Sep 2026 02:21:28 GMT</pubDate>
+      <category>藏书</category>
+      <description>玛丽·雪莱 (Mary Shelley) · 24 章</description>
+    </item>
+    <item>
+      <title>[书栈] 福尔摩斯探案集</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhrju6d5s3k596r</link>
+      <guid isPermaLink="false">bookstation:1790389280389:福尔摩斯探案集</guid>
+      <pubDate>Sat, 26 Sep 2026 02:21:20 GMT</pubDate>
+      <category>藏书</category>
+      <description>阿瑟·柯南·道尔 (Arthur Conan Doyle) · 12 章</description>
+    </item>
+    <item>
+      <title>[书栈] 傲慢与偏见</title>
+      <link>https://jerrybookstation.pages.dev/book.html?id=b_muhrjkk06f6z011l</link>
+      <guid isPermaLink="false">bookstation:1790389267920:傲慢与偏见</guid>
+      <pubDate>Sat, 26 Sep 2026 02:21:07 GMT</pubDate>
+      <category>藏书</category>
+      <description>简·奥斯汀 (Jane Austen) · 61 章</description>
+    </item>
+    <item>
+      <title>[茶馆] 在这里开始写帖子</title>
+      <link>https://jerryteahouse.pages.dev/post/?post=mucpbv9j9aea3ab0</link>
+      <guid isPermaLink="false">teahouse:1790083218439:在这里开始写帖子</guid>
+      <pubDate>Tue, 22 Sep 2026 13:20:18 GMT</pubDate>
+      <category>帖子</category>
+      <description>在这里开始写帖子</description>
+    </item>
+    <item>
+      <title>[茶馆] 在此发布帖子吧</title>
+      <link>https://jerryteahouse.pages.dev/post/?post=1787893699601</link>
+      <guid isPermaLink="false">teahouse:1787893699601:在此发布帖子吧</guid>
+      <pubDate>Fri, 28 Aug 2026 05:08:19 GMT</pubDate>
+      <category>帖子</category>
+      <description>在此发布帖子吧</description>
+    </item>
+    <item>
+      <title>[片屿] 舟友的酒</title>
+      <link>https://jerrypianyu.pages.dev/watch.html?v=v_mv811j32_w171pz</link>
+      <guid isPermaLink="false">pianyu:0:舟友的酒</guid>
+      <pubDate>Wed, 02 Dec 2026 12:55:47 GMT</pubDate>
+      <category>视频</category>
+      <description>MC-Creator-Jerry</description>
+    </item>
+  </channel>
+</rss>

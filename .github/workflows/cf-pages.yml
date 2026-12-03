@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'probe or deploy'
+        description: 'probe / newsprobe / deploy'
         required: true
         default: 'probe'
         type: choice
         options:
           - probe
+          - newsprobe
           - deploy
       branch:
         description: 'Deployment branch (production = production)'
@@ -44,6 +45,20 @@ jobs:
         with:
           name: cf-probe
           path: cf-probe.json
+
+      - name: Probe news worker
+        if: inputs.mode == 'newsprobe'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/scripts/cf-news-probe.mjs
+
+      - name: Upload news probe result
+        if: inputs.mode == 'newsprobe'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cf-news-probe
+          path: cf-news-probe.json
 
       - name: Deploy static assets
         if: inputs.mode == 'deploy'

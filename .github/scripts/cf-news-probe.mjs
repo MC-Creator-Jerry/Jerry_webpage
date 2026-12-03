@@ -44,6 +44,7 @@ out.script_meta = await api(`/accounts/${account}/workers/scripts/${script}`);
 out.settings = await api(`/accounts/${account}/workers/scripts/${script}/settings`);
 out.bindings = await api(`/accounts/${account}/workers/scripts/${script}/bindings`);
 out.triggers = await api(`/accounts/${account}/workers/scripts/${script}/triggers`);
+out.schedules = await api(`/accounts/${account}/workers/scripts/${script}/schedules`);
 out.versions = await api(`/accounts/${account}/workers/scripts/${script}/versions`);
 out.subdomain = await api(`/accounts/${account}/workers/subdomain`);
 out.accounts = await api(`/accounts/${account}`);

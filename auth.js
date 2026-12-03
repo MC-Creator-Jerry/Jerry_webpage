@@ -398,6 +398,24 @@
     // 同步更新开场加载动画欢迎词（若仍在播放）：登录态确认即回写「欢迎回来\n【用户名】」
     if (window.__xlSetLoginText && user.login) window.__xlSetLoginText(user.login);
     if (typeof window.onAuthState === 'function') window.onAuthState(window.JW_AUTH);
+    // 跨站登录广播：仅向打开本页的父窗口、且仅白名单来源发送，供 jerrycontact 等站共享身份。
+    // 不携带任何 token/cookie，只有公开资料字段；不影响站内原有逻辑。
+    try {
+      if (window.opener && !window.opener.closed) {
+        var allowed = ['https://jerrycontact.pages.dev'];
+        var payload = {
+          type: 'xiaolan-auth', source: 'xiaolan',
+          user: {
+            login: user.login || '', name: user.name || user.login || '',
+            email: user.email || '', avatar_url: user.avatar_url || '',
+            isAdmin: !!user.isAdmin
+          }
+        };
+        allowed.forEach(function (origin) {
+          try { window.opener.postMessage(payload, origin); } catch (e) {}
+        });
+      }
+    } catch (e) {}
   }
 
   function setLoggedOut() {
@@ -1058,4 +1076,18 @@
     e.preventDefault();
     openEmailModal();
   });
+
+  // 被 jerrycontact 等站在弹窗中打开时（?from=contact 或 ?login=1），自动弹出登录框。
+  // 仅用于跨站共享登录：登录成功后 setLoggedIn 会 postMessage 回传公开身份。
+  try {
+    var _qs = new URLSearchParams(window.location.search);
+    if ((_qs.get('from') === 'contact' || _qs.get('login') === '1')) {
+      // 已登录则直接回传一次，免得用户重复操作
+      if (window.JW_AUTH && window.JW_AUTH.user) {
+        setLoggedIn(window.JW_AUTH.user);
+      } else {
+        setTimeout(function () { openEmailModal(); }, 300);
+      }
+    }
+  } catch (e) {}
 })();

@@ -143,6 +143,13 @@
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 16px;
   }
+  .prod-redirect {
+    margin: 0;
+    padding: 16px 18px;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+  }
   .prod-card {
     display: block;
     position: relative;
@@ -264,7 +271,7 @@
       <h3 class="prod-sub-h" data-zh="软件" data-en="Software">软件</h3>
       <div class="prod-grid" data-prod-list="software" data-prod-style="card"></div>
       <h3 class="prod-sub-h" data-zh="网站" data-en="Websites">网站</h3>
-      <div class="prod-grid" data-prod-list="site" data-prod-style="card"></div>
+      <p class="prod-redirect">请查看网页启动台：<a class="inline-link" href="https://jerryweblauncher.pages.dev/" target="_blank" rel="noopener">https://jerryweblauncher.pages.dev/</a></p>
     </section>
 
     <section class="card" id="pinnedSection">
@@ -790,17 +797,14 @@
       syncPinButtons();
       bindCustomUI();
       renderCustom();
-      // 产品卡异步渲染完成后：补同步固定状态 + 重判「新上线」徽章
+      // 产品卡异步渲染完成后：补同步固定状态
       window.__xlAfterProductsRender = function () {
         syncPinButtons();
-        if (typeof window.__xlRefreshNewBadge === 'function') {
-          try { window.__xlRefreshNewBadge(); } catch (e) {}
-        }
       };
     })();
   </script>
 <script src="auth.js?v=20261103a"></script>
-  <script src="assets/products.js?v=20261029c"></script>
+  <script src="assets/products.js?v=20261204a"></script>
 <script src="common.js?v=20261111a"></script>
   <script src="scroll-keys.js?v=20261014b" defer></script>
 <script src="/assets/toast.js?v=20261030a" defer></script>

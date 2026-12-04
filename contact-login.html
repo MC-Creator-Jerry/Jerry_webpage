@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>正在前往 GitHub 授权…</title>
+<style>
+html,body{margin:0;height:100%;background:#fffdf9;color:#3a2f26;font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+body{display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<div>正在前往 GitHub 授权…</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var state = q.get('state') || '';
+  if (!/^jc_[A-Za-z0-9_-]{16,}$/.test(state)) {
+    document.body.textContent = '登录参数无效，请回到「联系」重试。';
+    return;
+  }
+  // 小蓝页原 /api/callback 用 sessionStorage 校验 state；同时写一份 Cookie 兼容旧版。
+  try { sessionStorage.setItem('gh_oauth_state', state); } catch (e) {}
+  try { document.cookie = 'gh_oauth_state=' + state + '; Path=/; Secure; SameSite=Lax; Max-Age=600'; } catch (e) {}
+  var url = 'https://github.com/login/oauth/authorize' +
+    '?client_id=' + encodeURIComponent('Ov23ctu9zRxIQ0o0uxiJ') +
+    '&redirect_uri=' + encodeURIComponent('https://mc-creator-jerry-webpage.pages.dev/api/callback') +
+    '&scope=' + encodeURIComponent('read:user user:email') +
+    '&state=' + encodeURIComponent(state);
+  location.replace(url);
+})();
+</script>
+</body>
+</html>

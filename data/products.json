@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-10-26",
+  "updatedAt": "2026-12-04",
   "note": "产品清单唯一真相源。改这里即可让 小蓝页产品页 / 帮助中心 同步更新（顶栏搜索另见 functions/api/search.js）。",
   "products": [
     {
@@ -153,8 +153,7 @@
       "descEn": "Online calendar: month view, event management, holiday marks, local storage.",
       "keys": "calendar jerry 日历 日程 时间 日期 安排 计划 schedule 提醒",
       "doc": "/helpcenter/calendar-doc/",
-      "since": "2026-10-28",
-      "new": true
+      "since": "2026-10-28"
     }
   ]
 }

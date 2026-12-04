@@ -84,11 +84,6 @@
         '<span data-zh="' + esc(p.tag.zh || '') + '" data-en="' + esc(p.tag.en || '') + '">' +
         esc(isEn() ? (p.tag.en || p.tag.zh || '') : (p.tag.zh || '')) + '</span></span>';
     }
-    if (p.new) {
-      // 「新上线」徽章：products.json 里显式 "new": true 才挂，完全手动可控
-      html += '<span class="prod-tag t-live"><i class="ic" data-ic="check-circle" aria-hidden="true"></i>' +
-        '<span data-zh="新上线" data-en="New">新上线</span></span>';
-    }
     html += '<span class="prod-pin" role="button" tabindex="0" aria-label="固定">' +
       '<i class="ic" data-ic="star" aria-hidden="true"></i></span></a>';
     return html;

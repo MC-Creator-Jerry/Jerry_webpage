@@ -499,6 +499,15 @@
       '<button class="xl-email-primary" id="xlEmailSubmit" type="button">登录 / 注册</button>' +
       '<div class="xl-email-divider"><span>或</span></div>' +
       '<button class="xl-email-gh" id="xlEmailGh" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17 4.6 18 4.9 18 4.9c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>使用 GitHub 登录</button>' +
+      '<button class="xl-email-gh" id="xlPwdToggle" type="button">使用密码登录</button>' +
+      '<div id="xlPwdBox" hidden style="margin-top:10px">' +
+      '<label for="xlPwdLogin">账号 / 邮箱</label>' +
+      '<input type="text" id="xlPwdLogin" placeholder="用户名或邮箱" autocomplete="username" />' +
+      '<label for="xlPwdPass">密码</label>' +
+      '<input type="password" id="xlPwdPass" placeholder="密码" autocomplete="current-password" />' +
+      '<button class="xl-email-primary" id="xlPwdSubmit" type="button">登录</button>' +
+      '<button class="xl-email-gh" id="xlPwdBack" type="button">返回邮箱登录</button>' +
+      '</div>' +
       '<div class="xl-email-msg" id="xlEmailMsg"></div>' +
       '</div>';
     document.body.appendChild(EMAIL_MASK);
@@ -509,6 +518,10 @@
     EMAIL_SUBMIT = document.getElementById('xlEmailSubmit');
     EMAIL_MSG = document.getElementById('xlEmailMsg');
     EMAIL_GH = document.getElementById('xlEmailGh');
+    var PWD_BOX = document.getElementById('xlPwdBox');
+    var PWD_LOGIN = document.getElementById('xlPwdLogin');
+    var PWD_PASS = document.getElementById('xlPwdPass');
+    var PWD_SUBMIT = document.getElementById('xlPwdSubmit');
 
     EMAIL_MASK.addEventListener('click', function (e) { if (e.target === EMAIL_MASK) closeEmailModal(); });
     document.getElementById('xlEmailClose').addEventListener('click', closeEmailModal);
@@ -517,6 +530,54 @@
     EMAIL_CODE.addEventListener('keydown', function (e) { if (e.key === 'Enter') onEmailVerify(); });
     EMAIL_INPUT.addEventListener('keydown', function (e) { if (e.key === 'Enter') onEmailSend(); });
     EMAIL_GH.addEventListener('click', function () { closeEmailModal(); doLogin(); });
+    document.getElementById('xlPwdToggle').addEventListener('click', function () {
+      PWD_BOX.hidden = false;
+      ['xlEmailInput', 'xlEmailSend', 'xlEmailCode', 'xlEmailSubmit', 'xlEmailGh'].forEach(function (id) {
+        var el = document.getElementById(id); if (el) el.style.display = 'none';
+      });
+      var dv = EMAIL_MASK.querySelector('.xl-email-divider'); if (dv) dv.style.display = 'none';
+      setEmailMsg('', '');
+      try { PWD_LOGIN.focus(); } catch (e) {}
+    });
+    document.getElementById('xlPwdBack').addEventListener('click', function () {
+      PWD_BOX.hidden = true;
+      ['xlEmailInput', 'xlEmailSend', 'xlEmailCode', 'xlEmailSubmit', 'xlEmailGh'].forEach(function (id) {
+        var el = document.getElementById(id); if (el) el.style.display = '';
+      });
+      var dv = EMAIL_MASK.querySelector('.xl-email-divider'); if (dv) dv.style.display = '';
+      setEmailMsg('', '');
+    });
+    PWD_SUBMIT.addEventListener('click', onPasswordLogin);
+    PWD_PASS.addEventListener('keydown', function (e) { if (e.key === 'Enter') onPasswordLogin(); });
+  }
+  function onPasswordLogin() {
+    var login = (document.getElementById('xlPwdLogin').value || '').trim();
+    var pass = document.getElementById('xlPwdPass').value || '';
+    var btn = document.getElementById('xlPwdSubmit');
+    if (!login || !pass) { setEmailMsg('请输入账号和密码', 'err'); return; }
+    btn.disabled = true;
+    setEmailMsg('登录中…', '');
+    fetch(AUTH_ORIGIN + '/api/login/password', {
+      method: 'POST', credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ login: login, password: pass })
+    })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        btn.disabled = false;
+        var d = res.d || {};
+        if (res.ok && d.ok && d.user) {
+          setEmailMsg('登录成功', 'ok');
+          closeEmailModal();
+          ME_PROMISE = null; clearMeCache();
+          if (typeof setLoggedIn === 'function') setLoggedIn(d.user);
+          loadMe();
+          xlToast('已登录：' + (d.user.display_name || d.user.login));
+        } else {
+          setEmailMsg(d.error || '登录失败，请重试', 'err');
+        }
+      })
+      .catch(function () { btn.disabled = false; setEmailMsg('网络错误，请重试', 'err'); });
   }
   function openEmailModal() {
     ensureEmailModal();

@@ -376,9 +376,9 @@ export default {
       }
       const who = acct.login || acct.email;
       const token = await signJwt({ login: who, iat: Date.now(), exp: Date.now() + 30 * 86400000 });
-      const cross = !!loginOrigin && loginOrigin !== url.origin;
+      // 固定 SameSite=None：jerrycontact 等跨站页面需要带凭证读取本域 /api/me。
       const cookie = PWD_COOKIE + '=' + encodeURIComponent(token) +
-        '; Path=/; HttpOnly; Secure; SameSite=' + (cross ? 'None' : 'Lax') + '; Max-Age=' + (30 * 86400);
+        '; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=' + (30 * 86400);
       const me = await buildPwdMe(env, who);
       const r = jsonWithCors({ ok: true, user: me }, loginOrigin);
       r.headers.append('set-cookie', cookie);
@@ -393,7 +393,7 @@ export default {
     if (url.pathname === '/api/logout' && request.method === 'POST' && pwdCookie(request)) {
       const r = await fetch(new Request(new URL(url.pathname + url.search, BACKEND), request), { redirect: 'manual' });
       const out = new Headers(r.headers);
-      out.append('set-cookie', PWD_COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+      out.append('set-cookie', PWD_COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0');
       return new Response(r.body, { status: r.status, headers: out });
     }
 

@@ -9,6 +9,8 @@
   var loginBtn = document.getElementById('loginBtn');
   var logoutBtn = document.getElementById('logoutBtn');
   window.JW_AUTH = { user: null, isAdmin: false, isReviewer: false, role: '' };
+  var __xlQrTimer = 0;
+  function xlQrStop() { if (__xlQrTimer) { clearInterval(__xlQrTimer); __xlQrTimer = 0; } }
 
   // 权限分级辅助：permLevel() 返回数字等级（0 普通 / 1 审核 / 2 管理员）；
   // canUse('admin'|'review'|'all') 判断当前登录态是否满足按钮所需权限。
@@ -479,7 +481,13 @@
       '.xl-email-close{position:absolute;top:12px;right:14px;border:none;background:transparent;font-size:1.4rem;line-height:1;color:var(--muted,#9aa6b2);cursor:pointer}',
       '.xl-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(28,39,51,.94);color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;z-index:4000;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .2s ease}',
       '.xl-toast.show{opacity:1}',
-      '.xl-toast.err{background:rgba(178,43,47,.96)}'
+      '.xl-toast.err{background:rgba(178,43,47,.96)}',
+      '.xl-entry-row{display:flex;gap:8px;margin:14px 0 0}',
+      '.xl-entry-btn{flex:1;padding:11px 8px;border:1px solid var(--card-border,#e3e8ef);border-radius:10px;background:var(--panel-bg,#f1f5fa);color:var(--text,#1c2733);font-weight:700;cursor:pointer;font-size:.9rem;display:flex;align-items:center;justify-content:center;gap:6px}',
+      '.xl-entry-btn:hover{border-color:var(--accent,#0078d4);color:var(--accent,#0078d4)}',
+      '.xl-qr-box{text-align:center;padding:8px 0 4px}',
+      '.xl-qr-box img{width:196px;height:196px;background:#fff;padding:8px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.12)}',
+      '.xl-qr-tip{font-size:.82rem;color:var(--muted,#6b7785);margin-top:10px;line-height:1.6}'
     ].join('\n');
     document.head.appendChild(ms);
 
@@ -497,6 +505,13 @@
       '<label for="xlEmailCode">验证码</label>' +
       '<input type="text" id="xlEmailCode" placeholder="6 位验证码" maxlength="6" inputmode="numeric" autocomplete="one-time-code" />' +
       '<button class="xl-email-primary" id="xlEmailSubmit" type="button">登录 / 注册</button>' +
+      '<div class="xl-entry-row" id="xlEntryRow">' +
+      '<button class="xl-entry-btn" id="xlQrLoginBtn" type="button">扫码登录</button>' +
+      '<button class="xl-entry-btn" id="xlXlLoginBtn" type="button">通过小蓝页登录</button>' +
+      '</div>' +
+      '<div id="xlQrBox" hidden style="margin-top:12px">' +
+      '<div class="xl-qr-box"><img id="xlQrImg" alt="登录二维码" /><div class="xl-qr-tip" id="xlQrTip">请用手机小蓝页扫码，或在手机上打开链接确认登录</div></div>' +
+      '</div>' +
       '<div class="xl-email-divider"><span>或</span></div>' +
       '<button class="xl-email-gh" id="xlEmailGh" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17 4.6 18 4.9 18 4.9c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>使用 GitHub 登录</button>' +
       '<button class="xl-email-gh" id="xlPwdToggle" type="button">使用密码登录</button>' +
@@ -530,6 +545,49 @@
     EMAIL_CODE.addEventListener('keydown', function (e) { if (e.key === 'Enter') onEmailVerify(); });
     EMAIL_INPUT.addEventListener('keydown', function (e) { if (e.key === 'Enter') onEmailSend(); });
     EMAIL_GH.addEventListener('click', function () { closeEmailModal(); doLogin(); });
+
+    // —— 扫码登录 / 通过小蓝页登录 ——
+    var QR_BOX = document.getElementById('xlQrBox');
+    var QR_IMG = document.getElementById('xlQrImg');
+    var QR_TIP = document.getElementById('xlQrTip');
+    var ENTRY_ROW = document.getElementById('xlEntryRow');
+    function xlQrStart() {
+      ENTRY_ROW.hidden = true; QR_BOX.hidden = false;
+      QR_TIP.textContent = '正在生成二维码…';
+      setEmailMsg('', '');
+      fetch('/api/qr/create', { method: 'POST', credentials: 'include' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d.ok || !d.url) { setEmailMsg('二维码生成失败，请重试', 'err'); return; }
+          try {
+            var qr = qrcode(0, 'M'); qr.addData(d.url); qr.make();
+            QR_IMG.src = qr.createDataURL(6, 4);
+          } catch (e) { QR_IMG.src = ''; setEmailMsg('二维码渲染失败，请复制链接到手机打开：' + d.url, 'err'); return; }
+          QR_TIP.innerHTML = '请用手机扫描二维码，在手机上确认登录<br/>（5 分钟内有效）';
+          var poll = d.poll, sid = d.sid;
+          var tries = 0;
+          __xlQrTimer = setInterval(function () {
+            if (QR_BOX.hidden) { xlQrStop(); return; }
+            if (++tries > 100) { xlQrStop(); QR_TIP.textContent = '二维码已过期，请关闭后重试'; return; }
+            fetch('/api/qr/status?sid=' + encodeURIComponent(sid) + '&poll=' + encodeURIComponent(poll), { credentials: 'include' })
+              .then(function (r) { return r.json(); })
+              .then(function (s) {
+                if (s.status === 'ok') {
+                  xlQrStop(); setEmailMsg('登录成功', 'ok');
+                  if (s.user) { applyMe(s.user); if (window.xlToast) window.xlToast('已登录：' + (s.user.display_name || s.user.login)); }
+                  setTimeout(function () { closeEmailModal(); }, 600);
+                } else if (s.status === 'expired' || s.status === 'invalid') { xlQrStop(); QR_TIP.textContent = '二维码已失效，请关闭后重试'; }
+              }).catch(function () {});
+          }, 1800);
+        })
+        .catch(function () { setEmailMsg('网络错误，请重试', 'err'); });
+    }
+    document.getElementById('xlQrLoginBtn').addEventListener('click', xlQrStart);
+    document.getElementById('xlXlLoginBtn').addEventListener('click', function () {
+      // 打开小蓝页授权确认页（同一域名）：已登录即可一键授权本页
+      var next = encodeURIComponent(location.pathname + location.search);
+      location.href = '/sso.html?next=' + next;
+    });
     document.getElementById('xlPwdToggle').addEventListener('click', function () {
       PWD_BOX.hidden = false;
       ['xlEmailInput', 'xlEmailSend', 'xlEmailCode', 'xlEmailSubmit', 'xlEmailGh'].forEach(function (id) {
@@ -586,7 +644,7 @@
     EMAIL_MASK.hidden = false;
     try { EMAIL_INPUT.focus(); } catch (e) {}
   }
-  function closeEmailModal() { if (EMAIL_MASK) EMAIL_MASK.hidden = true; }
+  function closeEmailModal() { if (EMAIL_MASK) EMAIL_MASK.hidden = true;  xlQrStop();}
   function setEmailMsg(text, kind) { if (!EMAIL_MSG) return; EMAIL_MSG.textContent = text; EMAIL_MSG.className = 'xl-email-msg' + (kind ? ' ' + kind : ''); }
   function onEmailSend() {
     var email = (EMAIL_INPUT.value || '').trim();

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扫码登录确认 · 小蓝页</title>
+<style>
+  :root { --accent:#0078d4; --bg:#f4f7fb; --card:#fff; --text:#1c2733; --muted:#6b7785; --border:#e3e8ef; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif; padding:20px; }
+  .card { width:100%; max-width:380px; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:28px 24px; box-shadow:0 12px 40px rgba(20,40,70,.12); text-align:center; }
+  .logo { width:52px; height:52px; margin:0 auto 14px; border-radius:14px; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:800; }
+  h1 { font-size:1.15rem; margin:0 0 8px; }
+  .sub { color:var(--muted); font-size:.88rem; margin-bottom:20px; }
+  .who { display:none; align-items:center; gap:10px; background:#f0f7ff; border:1px solid #d6e8ff; border-radius:12px; padding:10px 12px; margin-bottom:18px; text-align:left; }
+  .who.show { display:flex; }
+  .who img { width:38px; height:38px; border-radius:50%; background:#e8eef6; object-fit:cover; }
+  .who .meta { min-width:0; }
+  .who .meta b { display:block; font-size:.92rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .who .meta span { color:var(--muted); font-size:.78rem; }
+  .btn { width:100%; padding:13px; border:none; border-radius:11px; font-size:1rem; font-weight:700; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:#fff; }
+  .btn.ghost { background:#eef2f7; color:var(--text); }
+  .btn:disabled { opacity:.6; cursor:not-allowed; }
+  .msg { margin-top:14px; font-size:.85rem; min-height:1.2em; color:var(--muted); }
+  .msg.err { color:#d13438; }
+  .msg.ok { color:#1d9e75; }
+  .tip { margin-top:18px; font-size:.78rem; color:var(--muted); line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">小</div>
+  <h1>扫码登录确认</h1>
+  <div class="sub">请确认是你本人正在电脑端登录小蓝页</div>
+  <div class="who" id="who">
+    <img id="avatar" alt="">
+    <div class="meta"><b id="whoName"></b><span id="whoLogin"></span></div>
+  </div>
+  <button class="btn primary" id="confirmBtn" hidden>确认登录</button>
+  <button class="btn ghost" id="loginBtn">先登录小蓝页</button>
+  <div class="msg" id="msg"></div>
+  <div class="tip">仅当你已登录小蓝页时可确认。二维码 5 分钟内有效，确认后电脑端将自动完成登录。</div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var sid = new URLSearchParams(location.search).get('sid') || '';
+  var msg = $('msg'), who = $('who'), confirmBtn = $('confirmBtn'), loginBtn = $('loginBtn');
+  function setMsg(t, k) { msg.textContent = t; msg.className = 'msg' + (k ? ' ' + k : ''); }
+  function showLogin() {
+    loginBtn.hidden = false; confirmBtn.hidden = true; who.classList.remove('show');
+    loginBtn.onclick = function () {
+      // 复用小蓝页登录弹窗：注入 auth.js 由主站提供；这里直接跳首页并携带回跳
+      location.href = '/?login=1&next=' + encodeURIComponent(location.pathname + location.search);
+    };
+  }
+  function showConfirm(me) {
+    loginBtn.hidden = true; confirmBtn.hidden = false; who.classList.add('show');
+    $('whoName').textContent = me.display_name || me.name || me.login;
+    $('whoLogin').textContent = '@' + me.login + (me.uid ? ' · ' + me.uid : '');
+    var av = $('avatar');
+    if (me.avatar) { av.src = me.avatar; av.onerror = function () { this.onerror = null; this.style.visibility = 'hidden'; }; }
+    else av.style.visibility = 'hidden';
+    setMsg('');
+    confirmBtn.onclick = function () {
+      confirmBtn.disabled = true; setMsg('确认中…', '');
+      fetch('/api/qr/confirm', {
+        method: 'POST', credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sid: sid })
+      }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (x) {
+          if (x.ok && x.d.ok) { setMsg('已确认，请回到电脑端完成登录', 'ok'); confirmBtn.textContent = '已确认'; }
+          else if (x.d && x.d.needLogin) { setMsg('登录已失效，请重新登录', 'err'); showLogin(); }
+          else setMsg((x.d && x.d.error) || '确认失败，请重试', 'err');
+        })
+        .catch(function () { setMsg('网络错误，请重试', 'err'); })
+        .finally(function () { if (!confirmBtn.disabled || confirmBtn.textContent !== '已确认') confirmBtn.disabled = false; });
+    };
+  }
+  if (!sid) { setMsg('缺少二维码标识，请重新扫描', 'err'); return; }
+  fetch('/api/me', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (me) { if (me && me.login) showConfirm(me); else showLogin(); })
+    .catch(function () { showLogin(); });
+})();
+</script>
+</body>
+</html>

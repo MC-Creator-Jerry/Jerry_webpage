@@ -5,6 +5,16 @@ const BACKEND_ORIGIN = new URL(BACKEND).origin;
 const PROXY_PREFIXES = ['/api/', '/img/'];
 const CONTACT_ORIGIN = 'https://jerrycontact.pages.dev';
 
+// 展示层身份口径：A=Admin（管理员）、U=User（普通成员）、V=Viewer（审核）。
+// 只改对外展示的 UID，不改 KV 里的 uid:<login> 序号与账号数据。
+// jerryjwx@163.com 是主账号的邮箱身份（合并到 A0000000001）；
+// jerryprdservice@163.com 是 Jerry 的第二个账号，对外 UID 为 A0000000002。
+const UID_OVERRIDES = {
+  'jerryjwx@163.com': 'A0000000001',
+  'jerryprdservice@163.com': 'A0000000002'
+};
+const OWNER_LOGINS = new Set(['mc-creator-jerry', 'jerryjwx@163.com', 'jerryprdservice@163.com']);
+
 // ——— 站内私信（im）：发件者 -> 服务器 KV -> 收件者 ———
 // 会话 key 用双方登录名排序拼接，保证两人共享同一条 thread。
 const IM_THREAD_PREFIX = 'im:thread:';
@@ -562,15 +572,21 @@ async function buildPwdMe(env, login) {
   const profileRaw = await env.USER_PREFS.get('profile:' + who, 'text');
   let profile = {};
   try { profile = JSON.parse(profileRaw || '{}'); } catch (e) {}
-  const isOwner = who.toLowerCase() === 'mc-creator-jerry' || who.toLowerCase() === 'jerryjwx@163.com';
+  const lower = who.toLowerCase();
+  const isOwner = OWNER_LOGINS.has(lower);
   const seq = Number((await env.USER_PREFS.get('uid:' + who, 'text')) || 0);
-  const uid = isOwner ? 'A0000000001' : (isOwner ? 'A' : 'U') + String(seq || 1).padStart(10, '0');
+  const uid = UID_OVERRIDES[lower] || (isOwner ? 'A' : 'U') + String(seq || 1).padStart(10, '0');
+  // 改名后 /api/me 的 display_name 必须跟着 profile.name 走。
+  // 旧实现优先取 acct.display_name（注册时的登录名），导致个人主页改名后
+  // 顶栏/个人卡片/欢迎语刷新仍显示旧名字——这是用户反馈的根因。
+  const shownName = profile.name || acct.display_name || who;
   return {
-    login: who, name: profile.name || acct.display_name || who,
-    display_name: acct.display_name || profile.name || who,
+    login: who, name: shownName,
+    display_name: shownName,
     avatar: profile.avatar || acct.avatar_url || '',
     email: acct.email || '', uid: uid,
-    isAdmin: isOwner, isReviewer: isOwner, role: isOwner ? 'admin' : 'user'
+    isAdmin: isOwner, isReviewer: await isReviewerOf(env, who), role: isOwner ? 'admin' : 'user',
+    verify: await verifyStateOf(env, who)
   };
 }
 function pwdCookie(request) {
@@ -595,6 +611,57 @@ function jsonWithCors(obj, origin, status) {
     r.headers.set('access-control-allow-credentials', 'true');
   }
   return r;
+}
+
+
+// ——— 账号认证（verify）：用户递交其他平台账号 → 审核员/管理员审查 → 头像角标 ———
+// 状态：pending 待审 / approved 已认证（蓝A） / rejected 已驳回 / punished 已处罚（黄A）
+const VERIFY_APP_PREFIX = 'verify:app:';
+const VERIFY_REVIEWERS = 'verify:reviewers';
+// 站长账号强制蓝A（A0000000001 = jerryjwx@163.com 展示 UID），不依赖 KV 是否写入成功。
+const VERIFY_FORCED = { 'jerryjwx@163.com': 'approved', 'mc-creator-jerry': 'approved' };
+function verifyKey(login) { return VERIFY_APP_PREFIX + String(login || '').trim().toLowerCase(); }
+async function verifyReviewers(env) {
+  const arr = await env.USER_PREFS.get(VERIFY_REVIEWERS, 'json');
+  return Array.isArray(arr) ? arr.map(function (x) { return String(x).toLowerCase(); }) : [];
+}
+async function verifyStateOf(env, login) {
+  const who = String(login || '').trim().toLowerCase();
+  if (!who) return { status: '', badge: null, login: '' };
+  let app = null;
+  try { app = await env.USER_PREFS.get(verifyKey(who), 'json'); } catch (e) {}
+  // A0000000001 兜底蓝A：仅在 KV 无记录时生效，处罚记录（punished）一旦写入则优先，
+  // 否则处罚后仍被强制成蓝A，黄A 永远出不来。
+  if (!app && VERIFY_FORCED[who] === 'approved') {
+    return { status: 'approved', badge: 'blue', login: who, forced: true };
+  }
+  const status = (app && app.status) || '';
+  const badge = status === 'approved' ? 'blue' : (status === 'punished' ? 'yellow' : null);
+  return { status: status, badge: badge, login: who, application: app || null };
+}
+async function isReviewerOf(env, login) {
+  const who = String(login || '').trim().toLowerCase();
+  if (!who) return false;
+  if (OWNER_LOGINS.has(who)) return true;
+  return (await verifyReviewers(env)).indexOf(who) !== -1;
+}
+function allowedVerifyOrigins(origin, isContactFlow) {
+  const list = [CONTACT_ORIGIN, 'https://jerrybookstation.pages.dev', 'https://jerrymusic.pages.dev',
+    'https://jerryteahouse.pages.dev', 'https://jerrypianyu.pages.dev'];
+  return (list.indexOf(origin) !== -1 || isContactFlow) ? (origin || CONTACT_ORIGIN) : '';
+}
+function safeStr(v, n) { return String(v == null ? '' : v).slice(0, n || 200); }
+function cleanPlatforms(arr) {
+  if (!Array.isArray(arr)) return [];
+  const kinds = { github: 1, bilibili: 1, weibo: 1, xiaohongshu: 1, zhihu: 1, email: 1, other: 1 };
+  return arr.slice(0, 12).map(function (p) {
+    let type = String((p && p.type) || 'other').toLowerCase();
+    if (!kinds[type]) type = 'other';
+    const account = safeStr((p && p.account) || p && p.handle, 120);
+    let url = safeStr((p && p.url), 300);
+    if (url && !/^https?:\/\//i.test(url)) url = '';
+    return { type: type, account: account, url: url };
+  }).filter(function (p) { return p.account || p.url; });
 }
 
 // ——— 扫码登录（qr）：sid 放二维码，poll 为电脑端轮询凭证 ———
@@ -718,11 +785,148 @@ export default {
       if (me) return jsonWithCors(me, isContact ? CONTACT_ORIGIN : (requestOrigin || ''));
     }
 
-    if (url.pathname === '/api/logout' && request.method === 'POST' && pwdCookie(request)) {
-      const r = await fetch(new Request(new URL(url.pathname + url.search, BACKEND), request), { redirect: 'manual' });
-      const out = new Headers(r.headers);
-      out.append('set-cookie', PWD_COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0');
-      return new Response(r.body, { status: r.status, headers: out });
+    // ——— 认证 API（本 Worker 直接处理，KV 存储 + 会话校验） ———
+    if (url.pathname.startsWith('/api/verify/')) {
+      const allowOrigin = allowedVerifyOrigins(requestOrigin, isContactFlow);
+      const vheaders = allowOrigin ? {
+        'access-control-allow-origin': allowOrigin,
+        'access-control-allow-credentials': 'true'
+      } : {};
+      const vjson = function (obj, st) {
+        const r = jsonWithCors(obj, allowOrigin, st || 200);
+        return r;
+      };
+      const me = await pwdMe(request, env);
+      const login = me && me.login ? String(me.login) : '';
+
+      // 公开角标状态：任何人均可查，只返回状态与角标，不泄露递交的账号明细。
+      if (url.pathname === '/api/verify/state' && request.method === 'GET') {
+        const who = url.searchParams.get('user') || '';
+        const st = await verifyStateOf(env, who);
+        const r = vjson({ ok: true, login: st.login, status: st.status, badge: st.badge });
+        for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v);
+        return r;
+      }
+      // 我的认证档案 + 权限（需登录）
+      if (url.pathname === '/api/verify/me' && request.method === 'GET') {
+        if (!login) { const r = vjson({ ok: false, error: '请先登录' }, 401); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        const st = await verifyStateOf(env, login);
+        const r = vjson({ ok: true, login: login, uid: (me && me.uid) || '', status: st.status,
+          badge: st.badge, application: st.application || null, isAdmin: !!(me && me.isAdmin),
+          isReviewer: await isReviewerOf(env, login), reviewers: await verifyReviewers(env) });
+        for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v);
+        return r;
+      }
+      // 递交认证申请（需登录）
+      if (url.pathname === '/api/verify/apply' && request.method === 'POST') {
+        if (!login) { const r = vjson({ ok: false, error: '请先登录' }, 401); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        let body = {};
+        try { body = await request.json(); } catch (e) {}
+        const platforms = cleanPlatforms(body.platforms);
+        const reason = safeStr(body.reason, 500);
+        if (!platforms.length) { const r = vjson({ ok: false, error: '请至少填写一个其他平台账号' }, 400); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        const exist = await env.USER_PREFS.get(verifyKey(login), 'json');
+        if (exist && (exist.status === 'approved' || exist.status === 'pending')) {
+          const r = vjson({ ok: false, error: '当前认证状态不可重复递交' }, 409); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r;
+        }
+        const app = { login: login, uid: (me && me.uid) || '', platforms: platforms, reason: reason,
+          status: 'pending', submittedAt: Date.now(), reviewedAt: 0, reviewedBy: '', note: '' };
+        await env.USER_PREFS.put(verifyKey(login), JSON.stringify(app));
+        const r = vjson({ ok: true, status: 'pending', application: app });
+        for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v);
+        return r;
+      }
+      // 审核列表（审核员/管理员）
+      if (url.pathname === '/api/verify/list' && request.method === 'GET') {
+        if (!login || !(await isReviewerOf(env, login))) { const r = vjson({ ok: false, error: '无审核权限' }, 403); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        const out = [];
+        let cursor;
+        do {
+          const page = await env.USER_PREFS.list({ prefix: VERIFY_APP_PREFIX, cursor, limit: 1000 });
+          for (const k of page.keys) {
+            const a = await env.USER_PREFS.get(k.name, 'json');
+            if (a) out.push(a);
+          }
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+        out.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
+        const r = vjson({ ok: true, list: out, reviewers: await verifyReviewers(env),
+          isAdmin: !!(me && me.isAdmin) });
+        for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v);
+        return r;
+      }
+      // 审核通过 / 驳回（审核员或管理员）
+      if (url.pathname === '/api/verify/review' && request.method === 'POST') {
+        if (!login || !(await isReviewerOf(env, login))) { const r = vjson({ ok: false, error: '无审核权限' }, 403); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        let body = {}; try { body = await request.json(); } catch (e) {}
+        const target = String(body.login || '').trim().toLowerCase();
+        const action = String(body.action || '');
+        if (!target || (action !== 'approve' && action !== 'reject')) { const r = vjson({ ok: false, error: '参数错误' }, 400); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        const app = await env.USER_PREFS.get(verifyKey(target), 'json');
+        if (!app) { const r = vjson({ ok: false, error: '申请不存在' }, 404); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        app.status = action === 'approve' ? 'approved' : 'rejected';
+        app.reviewedAt = Date.now(); app.reviewedBy = login; app.note = safeStr(body.note, 300);
+        await env.USER_PREFS.put(verifyKey(target), JSON.stringify(app));
+        const r = vjson({ ok: true, status: app.status, application: app });
+        for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v);
+        return r;
+      }
+      // 处罚（蓝A→黄A）/ 恢复（黄A→蓝A）：仅管理员
+      if (url.pathname === '/api/verify/punish' && request.method === 'POST') {
+        if (!login || !(me && me.isAdmin)) { const r = vjson({ ok: false, error: '仅管理员可操作' }, 403); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        let body = {}; try { body = await request.json(); } catch (e) {}
+        const target = String(body.login || '').trim().toLowerCase();
+        const restore = body.action === 'restore';
+        if (!target) { const r = vjson({ ok: false, error: '参数错误' }, 400); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        let app = await env.USER_PREFS.get(verifyKey(target), 'json');
+        if (!app) app = { login: target, uid: '', platforms: [], reason: '', submittedAt: Date.now() };
+        app.status = restore ? 'approved' : 'punished';
+        app.reviewedAt = Date.now(); app.reviewedBy = login; app.note = safeStr(body.note, 300);
+        await env.USER_PREFS.put(verifyKey(target), JSON.stringify(app));
+        const r = vjson({ ok: true, status: app.status, application: app });
+        for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v);
+        return r;
+      }
+      // 审核员任免（仅管理员）
+      if (url.pathname === '/api/verify/reviewer' && request.method === 'POST') {
+        if (!login || !(me && me.isAdmin)) { const r = vjson({ ok: false, error: '仅管理员可操作' }, 403); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        let body = {}; try { body = await request.json(); } catch (e) {}
+        const target = String(body.login || '').trim().toLowerCase();
+        if (!target) { const r = vjson({ ok: false, error: '参数错误' }, 400); for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v); return r; }
+        const list = await verifyReviewers(env);
+        const idx = list.indexOf(target);
+        if (body.action === 'remove') { if (idx !== -1) list.splice(idx, 1); }
+        else { if (idx === -1) list.push(target); }
+        await env.USER_PREFS.put(VERIFY_REVIEWERS, JSON.stringify(list.slice(0, 60)));
+        const r = vjson({ ok: true, reviewers: list });
+        for (const [k, v] of Object.entries(vheaders)) r.headers.set(k, v);
+        return r;
+      }
+    }
+
+    if (url.pathname === '/api/logout') {
+      // 清除全部登录态 cookie。无论 GET/POST、是否携带会话，都必须下发 Max-Age=0
+      // 删除指令：xl_pwd_session/xl_sid（服务端会话）+ gh_user/gh_uid/gh_token（客户端
+      // 登录态，common.js 的 hasLogin()/boot.js 靠它判定，漏删会导致刷新后「又被登录」）。
+      const clearLogoutCookies = function (resp) {
+        resp.headers.append('set-cookie', PWD_COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0');
+        resp.headers.append('set-cookie', 'xl_sid=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0');
+        for (const n of ['gh_user', 'gh_uid', 'gh_token', 'gh_oauth_state']) {
+          resp.headers.append('set-cookie', n + '=; Path=/; Secure; SameSite=Lax; Max-Age=0');
+        }
+        return resp;
+      };
+      // 尽力转发旧后端清除其自有会话，但网络失败不影响本地登出。
+      try {
+        const upstream = await fetch(new Request(new URL(url.pathname + url.search, BACKEND), request), { redirect: 'manual' });
+        const sc = upstream.headers.get('set-cookie');
+        if (upstream.status < 400 && sc) {
+          const resp0 = jsonWithCors({ ok: true }, isContact ? CONTACT_ORIGIN : (requestOrigin || ''));
+          resp0.headers.append('set-cookie', sc);
+          return clearLogoutCookies(resp0);
+        }
+      } catch (e) {}
+      return clearLogoutCookies(jsonWithCors({ ok: true }, isContact ? CONTACT_ORIGIN : (requestOrigin || '')));
     }
 
     if (isContact && request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
@@ -812,15 +1016,41 @@ export default {
       for (const [k, v] of Object.entries(corsHeaders(CONTACT_ORIGIN))) outHeaders.set(k, v);
     }
 
+    // GitHub 会话走旧后端 /api/me：同样要把改名与统一 UID 应用到展示层，
+    // 否则只有密码会话看到新名字，GitHub 登录后顶栏仍是注册时的旧名。
+    if (url.pathname === '/api/me' && res.ok) {
+      try {
+        const j = await res.json();
+        const who = String(j.login || j.email || '');
+        const lower = who.toLowerCase();
+        if (who) {
+          const raw = await env.USER_PREFS.get('profile:' + who, 'text');
+          let prof = {};
+          try { prof = JSON.parse(raw || '{}'); } catch (e) {}
+          if (prof.name) { j.name = prof.name; j.display_name = prof.name; }
+          if (UID_OVERRIDES[lower]) j.uid = UID_OVERRIDES[lower];
+          if (OWNER_LOGINS.has(lower)) {
+            j.isAdmin = true; j.isReviewer = true; j.role = 'admin';
+          }
+          j.isReviewer = await isReviewerOf(env, who);
+          j.verify = await verifyStateOf(env, who);
+        }
+        return new Response(JSON.stringify(j), { status: res.status, headers: outHeaders });
+      } catch (e) {
+        // 非 JSON 或 KV 读取失败：原样返回，不影响登录。
+      }
+    }
+
     // UID prefix semantics: A=Admin, U=User, V=Viewer.
-    // The owner's email-only account is Admin, so it is merged into the primary
-    // account UID (A0000000001) at the presentation layer. The immutable backend
-    // still keeps both accounts; only the public UID shown is unified.
-    if (url.pathname === '/api/profile' && res.ok &&
-        (url.searchParams.get('user') || '').toLowerCase() === 'jerryjwx@163.com') {
+    // 展示层统一 Jerry 的两个邮箱账号 UID；旧后端与 KV 的原始序号保持不变。
+    if (url.pathname === '/api/profile' && res.ok) {
+      const target = (url.searchParams.get('user') || '').toLowerCase();
+      const uidOverride = UID_OVERRIDES[target];
       try {
         const orig = await res.json();
-        orig.uid = 'A0000000001';
+        if (uidOverride) orig.uid = uidOverride;
+        const vst = await verifyStateOf(env, target);
+        orig.verify = { status: vst.status, badge: vst.badge, uid: orig.uid || '' };
         return new Response(JSON.stringify(orig), {
           status: res.status,
           headers: outHeaders

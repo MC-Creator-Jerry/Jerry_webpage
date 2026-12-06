@@ -15,6 +15,16 @@ const IM_GROUP_THREAD_PREFIX = 'im:thread:g:';
 const IM_GROUPS_ALL = 'im:groups:all';
 const IM_PRESENCE_PREFIX = 'im:presence:';
 const IM_FILE_PREFIX = 'im:file:';
+const IM_NOTICE_PREFIX = 'im:notice:';
+// 通知：给某个登录写一条事件（新私信 / 群聊 @我），保留最近 60 条。
+async function imPushNotice(env, toLogin, notice) {
+  const login = String(toLogin || '').trim().toLowerCase();
+  if (!login) return;
+  const key = IM_NOTICE_PREFIX + login;
+  const list = (await env.USER_PREFS.get(key, 'json')) || [];
+  list.unshift(Object.assign({ id: 'nt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), ts: Date.now(), read: false }, notice));
+  await env.USER_PREFS.put(key, JSON.stringify(list.slice(0, 60)), { expirationTtl: 2592000 });
+}
 function imThreadKey(a, b) {
   return IM_THREAD_PREFIX + [String(a).toLowerCase(), String(b).toLowerCase()].sort().join('|');
 }
@@ -46,6 +56,27 @@ async function handleIm(request, env, url, me) {
 
   if (path === '/api/im/me' && method === 'GET') {
     return imJson({ ok: true, login: me.login, uid: me.uid || '' });
+  }
+
+  // 通知：新私信 / 群聊 @我。前端通知页拉这里，替代原来的写死演示数据。
+  if (path === '/api/im/notices' && method === 'GET') {
+    const key = IM_NOTICE_PREFIX + meLogin;
+    const list = (await env.USER_PREFS.get(key, 'json')) || [];
+    return imJson({ ok: true, notices: list });
+  }
+  if (path === '/api/im/notices/read' && method === 'POST') {
+    const key = IM_NOTICE_PREFIX + meLogin;
+    const list = (await env.USER_PREFS.get(key, 'json')) || [];
+    let body = {};
+    try { body = await request.json(); } catch (e) {}
+    const id = String(body.id || '');
+    list.forEach((n) => { if (!id || n.id === id) n.read = true; });
+    await env.USER_PREFS.put(key, JSON.stringify(list), { expirationTtl: 2592000 });
+    return imJson({ ok: true });
+  }
+  if (path === '/api/im/notices/clear' && method === 'POST') {
+    await env.USER_PREFS.delete(IM_NOTICE_PREFIX + meLogin);
+    return imJson({ ok: true });
   }
 
   // P1 在线状态 / 正在输入：浏览器心跳写 KV（90 秒自动过期），对方轮询读取。
@@ -141,6 +172,42 @@ async function handleIm(request, env, url, me) {
       if (!idx.includes(id)) { idx.push(id); await env.USER_PREFS.put(ik, JSON.stringify(idx)); }
     }
     return imJson({ ok: true, group: { id: g.id, name: g.name, memberCount: (g.members || []).length } });
+  }
+
+  // 退出群聊：普通成员直接移除；群主退出时把群主转让给最早的另一位成员，
+  // 若已无其他成员则解散群（清掉群索引与群消息）。
+  if (path === '/api/im/groups/leave' && method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch (e) { return imJson({ ok: false, error: '请求格式错误' }, 400); }
+    const id = String(body.id || '').trim().toLowerCase();
+    const g = await env.USER_PREFS.get(IM_GROUP_PREFIX + id, 'json');
+    if (!g) return imJson({ ok: false, error: '群聊不存在' }, 404);
+    if (!(g.members || []).includes(meLogin)) return imJson({ ok: false, error: '你不在该群聊中' }, 403);
+    const others = (g.members || []).filter((m) => m !== meLogin);
+    let dissolved = false;
+    if (g.owner === meLogin) {
+      if (others.length) g.owner = others[0];
+      else dissolved = true;
+    }
+    g.members = others;
+    // 从我的群索引里移除
+    const ik = IM_GROUP_INDEX_PREFIX + meLogin;
+    const idx = (await env.USER_PREFS.get(ik, 'json')) || [];
+    await env.USER_PREFS.put(ik, JSON.stringify(idx.filter((x) => x !== id)));
+    if (dissolved) {
+      await env.USER_PREFS.delete(IM_GROUP_PREFIX + id);
+      const all = (await env.USER_PREFS.get(IM_GROUPS_ALL, 'json')) || [];
+      await env.USER_PREFS.put(IM_GROUPS_ALL, JSON.stringify(all.filter((x) => x !== id)));
+      await env.USER_PREFS.delete(imGroupThreadKey(id));
+      for (const m of others) {
+        const mk = IM_GROUP_INDEX_PREFIX + m;
+        const mi = (await env.USER_PREFS.get(mk, 'json')) || [];
+        await env.USER_PREFS.put(mk, JSON.stringify(mi.filter((x) => x !== id)));
+      }
+    } else {
+      await env.USER_PREFS.put(IM_GROUP_PREFIX + id, JSON.stringify(g));
+    }
+    return imJson({ ok: true, dissolved: dissolved, group: dissolved ? null : { id: g.id, name: g.name, owner: g.owner, memberCount: others.length } });
   }
 
   // P2 附件：把 base64 存进 KV，30 天过期；单文件上限 1MB。
@@ -280,6 +347,18 @@ async function handleIm(request, env, url, me) {
         idx.push(pair[1]);
         await env.USER_PREFS.put(ik, JSON.stringify(idx));
       }
+    }
+    // 落通知：私聊通知对方；群聊只通知被 @ 的成员。预览文案去掉 @ 前缀避免刷屏。
+    const preview = String(text || '').replace(/@[a-z0-9_.-]+/gi, '').trim().slice(0, 60) || (files.length ? '[文件/图片]' : '');
+    if (isGroup) {
+      const g = await env.USER_PREFS.get(IM_GROUP_PREFIX + to.slice(2), 'json');
+      const members = new Set((g && g.members) || []);
+      for (const login of mentions) {
+        if (login === meLogin || !members.has(login)) continue;
+        await imPushNotice(env, login, { type: 'mention', from: meLogin, fromName: me.login, peer: to, text: preview, group: g.name });
+      }
+    } else {
+      await imPushNotice(env, to, { type: 'msg', from: meLogin, fromName: me.login, peer: meLogin, text: preview });
     }
     return imJson({ ok: true, message: msg });
   }

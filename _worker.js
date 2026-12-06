@@ -13,6 +13,8 @@ const IM_GROUP_PREFIX = 'im:group:';
 const IM_GROUP_INDEX_PREFIX = 'im:group-index:';
 const IM_GROUP_THREAD_PREFIX = 'im:thread:g:';
 const IM_GROUPS_ALL = 'im:groups:all';
+const IM_PRESENCE_PREFIX = 'im:presence:';
+const IM_FILE_PREFIX = 'im:file:';
 function imThreadKey(a, b) {
   return IM_THREAD_PREFIX + [String(a).toLowerCase(), String(b).toLowerCase()].sort().join('|');
 }
@@ -46,8 +48,43 @@ async function handleIm(request, env, url, me) {
     return imJson({ ok: true, login: me.login, uid: me.uid || '' });
   }
 
+  // P1 在线状态 / 正在输入：浏览器心跳写 KV（90 秒自动过期），对方轮询读取。
+  // typing 只存“我正在跟谁打字”，读取时只对当前登录者可见。
+  if (path === '/api/im/presence' && method === 'POST') {
+    let body = {};
+    try { body = await request.json(); } catch (e) {}
+    const typing = String(body.typing || '').trim().toLowerCase().slice(0, 120);
+    const value = { ts: Date.now(), typing: typing && typing !== meLogin ? typing : '' };
+    await env.USER_PREFS.put(IM_PRESENCE_PREFIX + meLogin, JSON.stringify(value), { expirationTtl: 90 });
+    return imJson({ ok: true });
+  }
+
+  if (path === '/api/im/presence' && method === 'GET') {
+    const raw = (url.searchParams.get('peers') || url.searchParams.get('who') || '').trim();
+    const peers = Array.from(new Set(raw.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))).slice(0, 20);
+    const now = Date.now();
+    const presence = {};
+    for (const peer of peers) {
+      const s = await env.USER_PREFS.get(IM_PRESENCE_PREFIX + peer, 'json');
+      const fresh = !!s && (now - s.ts) < 30000;
+      presence[peer] = {
+        online: fresh,
+        typingToMe: fresh && s.typing === meLogin,
+        lastSeen: s ? s.ts : 0
+      };
+    }
+    return imJson({ ok: true, presence: presence });
+  }
+
   // 群聊列表 / 搜索（?search=关键词）：搜索返回公开群，列表只返回自己所在的群。
   if (path === '/api/im/groups' && method === 'GET') {
+    // P6 ?id=xxx 返回群成员列表（仅群成员可见）
+    const gid = (url.searchParams.get('id') || '').trim().toLowerCase();
+    if (gid) {
+      const g = await env.USER_PREFS.get(IM_GROUP_PREFIX + gid, 'json');
+      if (!g || !(g.members || []).includes(meLogin)) return imJson({ ok: false, error: '你不在该群聊中' }, 403);
+      return imJson({ ok: true, group: { id: g.id, name: g.name, owner: g.owner, members: g.members || [], memberCount: (g.members || []).length } });
+    }
     const q = (url.searchParams.get('search') || '').trim().toLowerCase();
     if (q) {
       const allIds = (await env.USER_PREFS.get(IM_GROUPS_ALL, 'json')) || [];
@@ -106,15 +143,49 @@ async function handleIm(request, env, url, me) {
     return imJson({ ok: true, group: { id: g.id, name: g.name, memberCount: (g.members || []).length } });
   }
 
+  // P2 附件：把 base64 存进 KV，30 天过期；单文件上限 1MB。
+  if (path === '/api/im/upload' && method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch (e) { return imJson({ ok: false, error: '请求格式错误' }, 400); }
+    const data = String(body.data || '');
+    const name = String(body.name || '附件').trim().slice(0, 120);
+    const mime = String(body.mime || 'application/octet-stream').trim().slice(0, 80);
+    if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) return imJson({ ok: false, error: '文件内容无效' }, 400);
+    const bytes = Math.floor(data.length * 3 / 4);
+    if (bytes > 1024 * 1024) return imJson({ ok: false, error: '单个文件最大 1MB' }, 413);
+    const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const file = { id: id, name: name, mime: mime, size: bytes, owner: meLogin, ts: Date.now() };
+    await env.USER_PREFS.put(IM_FILE_PREFIX + id, JSON.stringify(Object.assign({ data: data }, file)), { expirationTtl: 2592000 });
+    return imJson({ ok: true, file: file });
+  }
+
+  if (path === '/api/im/file' && method === 'GET') {
+    const id = (url.searchParams.get('id') || '').trim().toLowerCase();
+    if (!/^[a-z0-9]{10,40}$/.test(id)) return new Response('bad id', { status: 400 });
+    const f = await env.USER_PREFS.get(IM_FILE_PREFIX + id, 'json');
+    if (!f || !f.data) return new Response('not found', { status: 404 });
+    let bin;
+    try { bin = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0)); } catch (e) { return new Response('bad data', { status: 500 }); }
+    return new Response(bin, {
+      headers: {
+        'Content-Type': f.mime || 'application/octet-stream',
+        'Content-Disposition': 'inline; filename="' + encodeURIComponent(f.name || 'file') + '"',
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff'
+      }
+    });
+  }
+
   if (path === '/api/im/threads' && method === 'GET') {
     const idx = (await env.USER_PREFS.get(IM_INDEX_PREFIX + meLogin, 'json')) || [];
     const threads = [];
     for (const peer of idx) {
       const msgs = (await env.USER_PREFS.get(imThreadKey(meLogin, peer), 'json')) || [];
       const last = msgs.length ? msgs[msgs.length - 1] : null;
+      const preview = last ? (last.text || (last.files ? (last.files.some((f) => String(f.mime).indexOf('image/') === 0) ? '[图片]' : '[文件]') : '')) : '';
       threads.push({
         peer: peer,
-        last: last ? { text: last.text, from: last.from, ts: last.ts } : null,
+        last: last ? { text: preview, from: last.from, ts: last.ts } : null,
         unread: msgs.filter((m) => m.to === meLogin && !m.read).length
       });
     }
@@ -124,11 +195,12 @@ async function handleIm(request, env, url, me) {
       if (!g) continue;
       const msgs = (await env.USER_PREFS.get(imGroupThreadKey(id), 'json')) || [];
       const last = msgs.length ? msgs[msgs.length - 1] : null;
+      const preview = last ? (last.text || (last.files ? (last.files.some((f) => String(f.mime).indexOf('image/') === 0) ? '[图片]' : '[文件]') : '')) : '';
       threads.push({
         peer: 'g:' + id,
         name: g.name,
         group: true,
-        last: last ? { text: last.text, from: last.from, ts: last.ts } : null,
+        last: last ? { text: preview, from: last.from, ts: last.ts } : null,
         unread: msgs.filter((m) => m.from !== meLogin && !m.read).length
       });
     }
@@ -150,7 +222,16 @@ async function handleIm(request, env, url, me) {
     let changed = false;
     msgs.forEach((m) => { if ((isGroup ? m.from !== meLogin : m.to === meLogin) && !m.read) { m.read = true; changed = true; } });
     if (changed) await env.USER_PREFS.put(key, JSON.stringify(msgs));
-    return imJson({ ok: true, login: me.login, peer: peer, group: group ? { id: group.id, name: group.name } : null, messages: msgs });
+    // P5 历史分页：默认返回最近 100 条，before=<ts> 继续往前翻。
+    const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 100, 1), 200);
+    const before = Number(url.searchParams.get('before')) || 0;
+    const pool = before ? msgs.filter((m) => m.ts < before) : msgs;
+    const page = pool.slice(-limit);
+    return imJson({
+      ok: true, login: me.login, peer: peer,
+      group: group ? { id: group.id, name: group.name } : null,
+      messages: page, hasMore: pool.length > page.length, total: msgs.length
+    });
   }
 
   if (path === '/api/im/send' && method === 'POST') {
@@ -158,7 +239,15 @@ async function handleIm(request, env, url, me) {
     try { body = await request.json(); } catch (e) { return imJson({ ok: false, error: '请求格式错误' }, 400); }
     const to = String(body.to || '').trim().toLowerCase();
     const text = String(body.text || '').trim();
-    if (!to || !text) return imJson({ ok: false, error: '缺少收件人或内容' }, 400);
+    const files = Array.isArray(body.files) ? body.files.slice(0, 6).map((f) => ({
+      id: String(f.id || '').trim().toLowerCase(),
+      name: String(f.name || '附件').trim().slice(0, 120),
+      mime: String(f.mime || 'application/octet-stream').trim().slice(0, 80),
+      size: Number(f.size) || 0
+    })).filter((f) => /^[a-z0-9]{10,40}$/.test(f.id)) : [];
+    if (!to || (!text && !files.length)) return imJson({ ok: false, error: '缺少收件人或内容' }, 400);
+    const mentions = Array.isArray(body.mentions) ? body.mentions.slice(0, 20)
+      .map((x) => String(x).trim().toLowerCase()).filter(Boolean) : [];
     if (to === meLogin) return imJson({ ok: false, error: '不能给自己发消息' }, 400);
     const isGroup = to.indexOf('g:') === 0;
     if (isGroup) {
@@ -179,6 +268,8 @@ async function handleIm(request, env, url, me) {
       ts: Date.now(),
       read: false
     };
+    if (files.length) msg.files = files;
+    if (mentions.length) msg.mentions = mentions;
     msgs.push(msg);
     if (msgs.length > 500) msgs.splice(0, msgs.length - 500);
     await env.USER_PREFS.put(key, JSON.stringify(msgs));
@@ -191,6 +282,33 @@ async function handleIm(request, env, url, me) {
       }
     }
     return imJson({ ok: true, message: msg });
+  }
+
+  // P6 表情回应：同一 emoji 再点一次取消，不同用户可叠加
+  if (path === '/api/im/react' && method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch (e) { return imJson({ ok: false, error: '请求格式错误' }, 400); }
+    const to = String(body.to || '').trim().toLowerCase();
+    const id = String(body.id || '').trim();
+    const emoji = String(body.emoji || '').trim().slice(0, 8);
+    if (!to || !id || !emoji) return imJson({ ok: false, error: '参数不完整' }, 400);
+    const isGroup = to.indexOf('g:') === 0;
+    if (isGroup) {
+      const g = await env.USER_PREFS.get(IM_GROUP_PREFIX + to.slice(2), 'json');
+      if (!g || !(g.members || []).includes(meLogin)) return imJson({ ok: false, error: '你不在该群聊中' }, 403);
+    }
+    const key = isGroup ? imGroupThreadKey(to.slice(2)) : imThreadKey(meLogin, to);
+    const msgs = (await env.USER_PREFS.get(key, 'json')) || [];
+    const msg = msgs.find((m) => m.id === id);
+    if (!msg) return imJson({ ok: false, error: '消息不存在' }, 404);
+    if (!msg.reactions) msg.reactions = {};
+    if (!msg.reactions[emoji]) msg.reactions[emoji] = [];
+    const at = msg.reactions[emoji].indexOf(meLogin);
+    if (at >= 0) msg.reactions[emoji].splice(at, 1);
+    else msg.reactions[emoji].push(meLogin);
+    if (!msg.reactions[emoji].length) delete msg.reactions[emoji];
+    await env.USER_PREFS.put(key, JSON.stringify(msgs));
+    return imJson({ ok: true, reactions: msg.reactions || {} });
   }
 
   if (path === '/api/im/delete' && method === 'POST') {
@@ -344,6 +462,28 @@ function jsonWithCors(obj, origin, status) {
   return r;
 }
 
+// ——— 扫码登录（qr）：sid 放二维码，poll 为电脑端轮询凭证 ———
+const QR_PREFIX = 'qr:';
+const QR_TTL = 5 * 60; // 二维码 5 分钟有效
+function qrRandomHex(bytes) {
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return Array.from(a).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function qrMe(request, env) {
+  const me = await pwdMe(request, env);
+  if (me) return me;
+  // 兼容旧后端会话（GitHub 登录用户）：转发 Cookie 校验
+  try {
+    const res = await fetch(BACKEND + '/api/me', { headers: { 'Cookie': request.headers.get('Cookie') || '' }, redirect: 'manual' });
+    if (res.ok) { const d = await res.json(); if (d && d.login) return d; }
+  } catch (e) {}
+  return null;
+}
+function qrLoginCookie(token) {
+  return PWD_COOKIE + '=' + encodeURIComponent(token) + '; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=' + (30 * 86400);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -359,6 +499,59 @@ export default {
       'https://jerryteahouse.pages.dev', 'https://jerrypianyu.pages.dev'
     ];
     const loginOrigin = LOGIN_ORIGINS.indexOf(requestOrigin) !== -1 ? requestOrigin : '';
+
+// ——— 扫码登录 API ———
+    if (url.pathname === '/api/qr/create' && request.method === 'POST') {
+      const sid = qrRandomHex(16);
+      const poll = qrRandomHex(24);
+      await env.USER_PREFS.put(QR_PREFIX + sid, JSON.stringify({ poll: poll, status: 'pending', createdAt: Date.now() }), { expirationTtl: QR_TTL });
+      const origin = url.origin;
+      const qrUrl = origin + '/qr-login.html?sid=' + sid;
+      return jsonWithCors({ ok: true, sid: sid, poll: poll, url: qrUrl }, loginOrigin || requestOrigin);
+    }
+
+    if (url.pathname === '/api/qr/status' && request.method === 'GET') {
+      const sid = String(url.searchParams.get('sid') || '');
+      const poll = String(url.searchParams.get('poll') || '');
+      if (!sid || !poll) return jsonWithCors({ status: 'invalid' }, loginOrigin || requestOrigin, 400);
+      const raw = await env.USER_PREFS.get(QR_PREFIX + sid, 'text');
+      if (!raw) return jsonWithCors({ status: 'expired' }, loginOrigin || requestOrigin);
+      let d;
+      try { d = JSON.parse(raw); } catch (e) { return jsonWithCors({ status: 'invalid' }, loginOrigin || requestOrigin); }
+      if (d.poll !== poll) return jsonWithCors({ status: 'invalid' }, loginOrigin || requestOrigin, 403);
+      if (d.status === 'pending') {
+        if (Date.now() - (d.createdAt || 0) > QR_TTL * 1000) return jsonWithCors({ status: 'expired' }, loginOrigin || requestOrigin);
+        return jsonWithCors({ status: 'pending' }, loginOrigin || requestOrigin);
+      }
+      if (d.status === 'confirmed' && d.login) {
+        await env.USER_PREFS.delete(QR_PREFIX + sid);
+        const token = await signJwt({ login: d.login, iat: Date.now(), exp: Date.now() + 30 * 86400000 });
+        const me = await buildPwdMe(env, d.login) || { login: d.login, name: d.login, display_name: d.login };
+        const r = jsonWithCors({ status: 'ok', user: me }, loginOrigin || requestOrigin);
+        r.headers.append('set-cookie', qrLoginCookie(token));
+        return r;
+      }
+      return jsonWithCors({ status: 'expired' }, loginOrigin || requestOrigin);
+    }
+
+    if (url.pathname === '/api/qr/confirm' && request.method === 'POST') {
+      const allowOrigin = loginOrigin || requestOrigin;
+      const me = await qrMe(request, env);
+      if (!me || !me.login) return jsonWithCors({ error: '请先登录小蓝页后再确认', needLogin: true }, allowOrigin, 401);
+      let body;
+      try { body = await request.json(); } catch (e) { return jsonWithCors({ error: '请求格式错误' }, allowOrigin, 400); }
+      const sid = String(body.sid || '');
+      if (!sid) return jsonWithCors({ error: '缺少二维码标识' }, allowOrigin, 400);
+      const raw = await env.USER_PREFS.get(QR_PREFIX + sid, 'text');
+      if (!raw) return jsonWithCors({ error: '二维码已过期' }, allowOrigin, 410);
+      let d;
+      try { d = JSON.parse(raw); } catch (e) { return jsonWithCors({ error: '二维码无效' }, allowOrigin, 400); }
+      if (d.status !== 'pending') return jsonWithCors({ error: '二维码已被使用' }, allowOrigin, 409);
+      d.status = 'confirmed'; d.login = me.login; d.confirmedAt = Date.now();
+      await env.USER_PREFS.put(QR_PREFIX + sid, JSON.stringify(d), { expirationTtl: QR_TTL });
+      return jsonWithCors({ ok: true, login: me.login, name: me.display_name || me.name || me.login }, allowOrigin);
+    }
+
 
     if (request.method === 'OPTIONS' && (url.pathname === '/api/login/password' || loginOrigin)) {
       return new Response(null, { status: 204, headers: corsHeaders(loginOrigin || CONTACT_ORIGIN) });

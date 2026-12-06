@@ -16,6 +16,8 @@ const IM_GROUPS_ALL = 'im:groups:all';
 const IM_PRESENCE_PREFIX = 'im:presence:';
 const IM_FILE_PREFIX = 'im:file:';
 const IM_NOTICE_PREFIX = 'im:notice:';
+const IM_CALL_PREFIX = 'im:call:';
+function imCallKey(a, b) { return IM_CALL_PREFIX + [String(a).toLowerCase(), String(b).toLowerCase()].sort().join('|'); }
 // 通知：给某个登录写一条事件（新私信 / 群聊 @我），保留最近 60 条。
 async function imPushNotice(env, toLogin, notice) {
   const login = String(toLogin || '').trim().toLowerCase();
@@ -76,6 +78,60 @@ async function handleIm(request, env, url, me) {
   }
   if (path === '/api/im/notices/clear' && method === 'POST') {
     await env.USER_PREFS.delete(IM_NOTICE_PREFIX + meLogin);
+    return imJson({ ok: true });
+  }
+
+  // ——— 通话信令：SDP offer/answer 经 KV 中转，双方轮询同一个会话键 ———
+  // 会话 key 用双方登录名排序，保证主叫/被叫看到同一条记录。TTL 10 分钟自动过期。
+  if (path === '/api/im/call' && method === 'GET') {
+    const peer = (url.searchParams.get('with') || '').trim().toLowerCase();
+    if (!peer) return imJson({ ok: false, error: '缺少通话对象' }, 400);
+    const call = await env.USER_PREFS.get(imCallKey(meLogin, peer), 'json');
+    return imJson({ ok: true, call: call || null });
+  }
+  if (path === '/api/im/call/invite' && method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch (e) { return imJson({ ok: false, error: '请求格式错误' }, 400); }
+    const to = String(body.to || '').trim().toLowerCase();
+    const mode = body.mode === 'video' ? 'video' : 'voice';
+    const offer = String(body.offer || '').slice(0, 60000);
+    if (!to || to === meLogin) return imJson({ ok: false, error: '无效的通话对象' }, 400);
+    if (!offer) return imJson({ ok: false, error: '缺少呼叫信令' }, 400);
+    const call = {
+      id: 'call-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      from: meLogin, to: to, mode: mode, status: 'ringing',
+      offer: offer, answer: '', fromName: String(body.fromName || me.login).slice(0, 80),
+      ts: Date.now()
+    };
+    await env.USER_PREFS.put(imCallKey(meLogin, to), JSON.stringify(call), { expirationTtl: 600 });
+    // 给被叫落一条来电通知
+    await imPushNotice(env, to, { type: 'call', from: meLogin, fromName: call.fromName, peer: meLogin, mode: mode, callId: call.id });
+    return imJson({ ok: true, call: call });
+  }
+  if (path === '/api/im/call/answer' && method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch (e) { return imJson({ ok: false, error: '请求格式错误' }, 400); }
+    const to = String(body.to || '').trim().toLowerCase();
+    const answer = String(body.answer || '').slice(0, 60000);
+    if (!to || !answer) return imJson({ ok: false, error: '参数不完整' }, 400);
+    const key = imCallKey(meLogin, to);
+    const call = await env.USER_PREFS.get(key, 'json');
+    if (!call || call.status !== 'ringing') return imJson({ ok: false, error: '通话已结束或不存在' }, 409);
+    call.answer = answer; call.status = 'active'; call.ts = Date.now();
+    await env.USER_PREFS.put(key, JSON.stringify(call), { expirationTtl: 600 });
+    return imJson({ ok: true, call: call });
+  }
+  if (path === '/api/im/call/hangup' && method === 'POST') {
+    let body = {};
+    try { body = await request.json(); } catch (e) {}
+    const to = String(body.to || '').trim().toLowerCase();
+    if (!to) return imJson({ ok: true });
+    const key = imCallKey(meLogin, to);
+    const call = await env.USER_PREFS.get(key, 'json');
+    if (call) {
+      call.status = 'ended'; call.ts = Date.now();
+      await env.USER_PREFS.put(key, JSON.stringify(call), { expirationTtl: 60 });
+    }
     return imJson({ ok: true });
   }
 

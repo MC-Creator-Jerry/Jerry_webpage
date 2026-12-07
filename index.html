@@ -363,6 +363,36 @@
     }
   }
   @media print { #shareFab { display: none !important; } }
+  /* ---- 扫描二维码按钮：贴着分享按钮右侧 ---- */
+  #scanFab {
+    position: fixed;
+    left: calc(max(16px, env(safe-area-inset-left, 0px)) + 56px);
+    right: auto; top: auto;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 151;
+  }
+  @media (max-width: 560px) {
+    #scanFab { left: calc(max(12px, env(safe-area-inset-left, 0px)) + 52px); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media print { #scanFab { display: none !important; } }
+  /* 扫码工具弹窗 */
+  .scan-mask{position:fixed;inset:0;background:rgba(10,18,30,.6);display:flex;align-items:center;justify-content:center;z-index:3100;padding:20px}
+  .scan-mask[hidden]{display:none}
+  .scan-box{background:var(--card-bg,#fff);color:var(--text,#1c2733);width:100%;max-width:420px;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35);position:relative}
+  .scan-box h3{font-size:1.1rem;margin:0 0 4px}
+  .scan-box .scan-sub{font-size:.84rem;color:var(--muted,#6b7785);margin-bottom:14px}
+  .scan-close{position:absolute;top:10px;right:12px;border:none;background:transparent;font-size:1.4rem;line-height:1;color:var(--muted,#9aa6b2);cursor:pointer}
+  .scan-video{width:100%;max-height:260px;background:#0b1118;border-radius:12px;object-fit:cover;display:block}
+  .scan-tabs{display:flex;gap:8px;margin:0 0 12px}
+  .scan-tab{flex:1;padding:9px;border:1px solid var(--card-border,#e3e8ef);border-radius:9px;background:var(--card-bg,#fff);color:var(--text,#1c2733);font-weight:600;cursor:pointer;font-size:.9rem}
+  .scan-tab.active{background:var(--accent,#0078d4);color:#fff;border-color:var(--accent,#0078d4)}
+  .scan-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .scan-actions button,.scan-actions label{flex:1;min-width:120px;text-align:center;padding:10px;border:1px solid var(--card-border,#e3e8ef);border-radius:9px;background:var(--panel-bg,#f1f5fa);color:var(--text,#1c2733);font-weight:600;cursor:pointer;font-size:.9rem}
+  .scan-result{margin-top:14px;padding:12px;border:1px solid var(--card-border,#e3e8ef);border-radius:10px;background:var(--panel-bg,#f6f9fc);font-size:.88rem;word-break:break-all;display:none}
+  .scan-result.show{display:block}
+  .scan-result a{color:var(--accent,#0078d4);word-break:break-all}
+  .scan-msg{margin-top:10px;font-size:.84rem;color:var(--muted,#6b7785);min-height:1.2em}
+  .scan-msg.err{color:#d13438}.scan-msg.ok{color:#1d9e75}
 </style>
   <link rel="stylesheet" href="common.css?v=20261103a" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -404,7 +434,7 @@
           <img class="prod-icon-round" src="/icons/cleanopt.svg" alt="CleanOpt" loading="lazy">
           <div class="prod-name" data-zh="CleanOpt" data-en="CleanOpt">CleanOpt</div>
           <div class="prod-desc" data-zh="Windows 系统清理与内存优化小工具，后台静默运行。" data-en="Windows cleanup and memory optimizer that runs silently in the background.">Windows 系统清理与内存优化小工具，后台静默运行。</div>
-          <div class="prod-soon" id="cleanoptVer" data-zh="2026.1111.1045 · 立即下载" data-en="2026.1111.1045 · Download now">2026.1111.1045 · 立即下载</div>
+          <div class="prod-soon" id="cleanoptVer" data-zh="2026.1207.2020 · 立即下载" data-en="2026.1207.2020 · Download now">2026.1207.2020 · 立即下载</div>
           <div class="prod-tag t-live"><i class="ic" data-ic="check-circle" aria-hidden="true"></i><span data-zh="持续维护中" data-en="Maintained">持续维护中</span></div>
         </a>
         <a class="prod-card" href="https://mc-creator-jerry.github.io/daily-news/" target="_blank" rel="noopener" data-proj="news" data-proj-since="2026-08-22">
@@ -575,6 +605,7 @@
 
   <footer class="site-footer">
     <div>© 2026 Jerry's webpage · 小蓝页</div>
+    <div class="wb-brand-strip" style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin:14px auto 0;padding:10px 14px;max-width:100%;background:#fff;border-radius:12px;border:1px solid rgba(0,0,0,.08);box-sizing:border-box"><img src="https://mc-creator-jerry-webpage.pages.dev/assets/brand-dev.jpg?v=20261207c" alt="development 虚实幻彩异像重构 网络工作区" style="display:block;width:120px;height:54px;max-width:100%;object-fit:contain"><img src="https://mc-creator-jerry-webpage.pages.dev/assets/brand-pivot.jpg" alt="枢轴阵列 PIVOT ARRAY" style="display:block;width:120px;height:54px;max-width:100%;object-fit:contain"></div>
     <div class="foot-links">
       <a href="https://github.com/MC-Creator-Jerry" target="_blank" rel="noopener"><svg class="gh-icon" viewBox="0 0 496 512" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.2 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.3.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.3zm32.5 35.7c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 1.6 1.6-1 1.6-3.6 0-5.9-1.4-2.3-4-3.3-5.6-1.6z"/></svg> GitHub</a>
       <a href="products.html" data-zh="产品" data-en="Products" data-zh-TW="產品" data-ja="製品" data-ko="제품" data-de="Produkte" data-fr="Produits">产品</a>
@@ -592,6 +623,23 @@
   <div id="toast"></div>
 
   
+  <div class="scan-mask" id="scanMask" hidden>
+    <div class="scan-box" role="dialog" aria-modal="true">
+      <button class="scan-close" id="scanClose" aria-label="关闭">×</button>
+      <h3>扫描二维码</h3>
+      <div class="scan-sub">用摄像头扫描，或从相册选择二维码图片</div>
+      <video class="scan-video" id="scanVideo" playsinline muted hidden></video>
+      <canvas id="scanCanvas" hidden></canvas>
+      <input type="file" id="scanFile" accept="image/*" hidden />
+      <div class="scan-actions">
+        <button type="button" id="scanStart">打开摄像头</button>
+        <label for="scanFile">从相册选择</label>
+      </div>
+      <div class="scan-msg" id="scanMsg"></div>
+      <div class="scan-result" id="scanResult"></div>
+    </div>
+  </div>
+
   <div class="float-actions">
     <a class="fab" id="langBtn" href="language.html"  aria-label="语言" title="语言">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18"/></svg>
@@ -604,6 +652,9 @@
   <!-- 分享按钮独立于右下角浮动簇，固定显示在左下角 -->
   <a class="fab" id="shareFab" href="#" aria-label="分享" title="分享">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.4 10.7l7.2-4.1M8.4 13.3l7.2 4.1"/></svg>
+  </a>
+  <a class="fab" id="scanFab" href="#" aria-label="扫描二维码" title="扫描二维码">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
   </a>
 
   <script>
@@ -783,6 +834,86 @@
         shareMask.classList.add('show');
       }
       document.getElementById('shareFab').addEventListener('click', function (e) { e.preventDefault(); openShare(); });
+      // ---- 扫描二维码：摄像头 / 相册选图， jsQR 解码 ----
+      (function () {
+        var m = document.getElementById('scanMask');
+        var video = document.getElementById('scanVideo');
+        var canvas = document.getElementById('scanCanvas');
+        var fileInput = document.getElementById('scanFile');
+        var msg = document.getElementById('scanMsg');
+        var result = document.getElementById('scanResult');
+        var stream = null, raf = 0, busy = false;
+        function setMsg(t, k) { msg.textContent = t; msg.className = 'scan-msg' + (k ? ' ' + k : ''); }
+        function showResult(text) {
+          result.classList.add('show'); result.textContent = '';
+          var isUrl = /^https?:\/\//i.test(text);
+          if (isUrl) {
+            var a = document.createElement('a'); a.href = text; a.target = '_blank'; a.rel = 'noopener';
+            a.textContent = text; result.appendChild(document.createTextNode('识别结果：')); result.appendChild(a);
+          } else { result.textContent = '识别结果：' + text; }
+        }
+        function decodeImage(img) {
+          try {
+            var w = img.naturalWidth, h = img.naturalHeight;
+            if (!w || !h) { setMsg('图片无法读取', 'err'); return; }
+            var scale = Math.min(1, 1600 / Math.max(w, h));
+            canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+            var ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            var code = (typeof jsQR === 'function') ? jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' }) : null;
+            if (code && code.data) { showResult(code.data); setMsg('识别成功', 'ok'); }
+            else setMsg('未识别出二维码，请换一张更清晰的图片', 'err');
+          } catch (e) { setMsg('解码失败：' + (e && e.message ? e.message : e), 'err'); }
+        }
+        function stopCam() {
+          if (raf) { cancelAnimationFrame(raf); raf = 0; }
+          if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+          video.hidden = true;
+        }
+        function tick() {
+          if (m.hidden) { stopCam(); return; }
+          if (!busy && video.readyState === video.HAVE_ENOUGH_DATA) {
+            busy = true;
+            try {
+              canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+              var ctx = canvas.getContext('2d', { willReadFrequently: true });
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              var code = (typeof jsQR === 'function') ? jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' }) : null;
+              if (code && code.data) { showResult(code.data); setMsg('识别成功，摄像头已暂停', 'ok'); stopCam(); return; }
+            } catch (e) {}
+            busy = false;
+          }
+          raf = requestAnimationFrame(tick);
+        }
+        function openScan() {
+          m.hidden = false; result.classList.remove('show'); result.textContent = '';
+          setMsg(typeof jsQR === 'function' ? '' : '扫码组件未加载，请刷新页面重试', typeof jsQR === 'function' ? '' : 'err');
+        }
+        function closeScan() { m.hidden = true; stopCam(); }
+        document.getElementById('scanFab').addEventListener('click', function (e) { e.preventDefault(); openScan(); });
+        document.getElementById('scanClose').addEventListener('click', closeScan);
+        m.addEventListener('click', function (e) { if (e.target === m) closeScan(); });
+        document.getElementById('scanStart').addEventListener('click', function () {
+          stopCam(); result.classList.remove('show'); setMsg('正在打开摄像头…', '');
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setMsg('当前浏览器或环境不支持摄像头（需 HTTPS）', 'err'); return; }
+          navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+            .then(function (s) {
+              stream = s; video.srcObject = s; video.hidden = false;
+              return video.play();
+            }).then(function () { setMsg('请将二维码对准摄像头', ''); raf = requestAnimationFrame(tick); })
+            .catch(function (e) { setMsg('无法打开摄像头：' + (e && e.message ? e.message : e), 'err'); });
+        });
+        fileInput.addEventListener('change', function () {
+          var f = fileInput.files && fileInput.files[0]; if (!f) return;
+          result.classList.remove('show'); setMsg('正在识别图片…', '');
+          var url = URL.createObjectURL(f); var img = new Image();
+          img.onload = function () { decodeImage(img); URL.revokeObjectURL(url); };
+          img.onerror = function () { setMsg('图片读取失败', 'err'); URL.revokeObjectURL(url); };
+          img.src = url;
+        });
+      })();
       document.getElementById('closeShare').addEventListener('click', function () { shareMask.classList.remove('show'); });
       shareMask.addEventListener('click', function (e) { if (e.target === this) this.classList.remove('show'); });
       document.getElementById('copyUrlBtn').addEventListener('click', function () {
@@ -826,11 +957,12 @@
       applyAll();
     })();
   </script>
-<script src="auth.js?v=20261103a"></script>
+<script src="auth.js?v=20261207c"></script>
   <script src="common.js?v=20261111a"></script>
   <script src="scroll-keys.js?v=20261014b" defer></script>
 <script src="/assets/toast.js?v=20261030a" defer></script>
 <script src="assets/qrcode.js?v=20261108"></script>
+<script src="assets/jsqr.js?v=20261206a"></script>
   <script src="assets/ui-kit.js?v=20261109a" data-uikit="lazy,keys,skeleton,sw"></script>
   <script src="assets/topics.js?v=20261202a" defer></script>
 </body>

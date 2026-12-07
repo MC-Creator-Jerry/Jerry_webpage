@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-07",
   "note": "产品清单唯一真相源。改这里即可让 小蓝页产品页 / 帮助中心 同步更新（顶栏搜索另见 functions/api/search.js）。",
   "products": [
     {
@@ -17,8 +17,8 @@
       "doc": "/helpcenter/cleanopt-doc/",
       "since": "2026-08-31",
       "verId": "cleanoptVer",
-      "verZh": "2026.1111.1045 · 立即下载",
-      "verEn": "2026.1111.1045 · Download now",
+      "verZh": "2026.1207.2020 · 立即下载",
+      "verEn": "2026.1207.2020 · Download now",
       "tag": { "zh": "持续维护中", "en": "Maintained" }
     },
     {

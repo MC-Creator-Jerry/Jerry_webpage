@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>e-acc · 授权网络工具箱</title>
+<meta name="description" content="e-acc 本地 Windows 网络工具箱：鹰角全站只读链路诊断、DNS 优选、网站性能加速配置生成。不代理、不绕墙。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--card2:#334155;--fg:#e2e8f0;--sub:#94a3b8;--pri:#3b82f6;--pri2:#60a5fa;--ok:#10b981;--warn:#f59e0b;--border:#334155}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--fg);line-height:1.7;min-height:100vh}
+.wrap{max-width:920px;margin:0 auto;padding:0 20px}
+header{padding:72px 0 40px;text-align:center}
+.logo{width:76px;height:76px;margin:0 auto 20px;display:block}
+h1{font-size:44px;font-weight:800;letter-spacing:-1px}
+h1 span{color:var(--pri2)}
+.tagline{color:var(--sub);font-size:16px;margin-top:10px}
+.badges{margin-top:20px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.badge{background:var(--card);border:1px solid var(--border);border-radius:99px;padding:6px 14px;font-size:12px;color:var(--sub)}
+.badge.ok{color:var(--ok);border-color:#065f46}
+section{margin-bottom:28px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px}
+h2{font-size:20px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+h2 .dot{width:8px;height:8px;background:var(--pri);border-radius:50%}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--pri);color:#fff;border:0;border-radius:10px;padding:14px 28px;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;transition:.2s}
+.btn:hover{background:var(--pri2);transform:translateY(-2px)}
+.btn.ghost{background:var(--card2);color:var(--fg)}
+.btn.ghost:hover{background:#475569}
+.download-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.version{color:var(--pri2);font-weight:700}
+.meta{color:var(--sub);font-size:13px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.feature{background:var(--card2);border-radius:12px;padding:18px}
+.feature h3{font-size:15px;margin-bottom:8px;color:var(--pri2)}
+.feature p{font-size:13px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:9px 12px;border-bottom:1px solid var(--border);text-align:left}
+th{color:var(--sub);font-weight:600}
+code{background:#0b1220;padding:2px 6px;border-radius:5px;color:var(--pri2);font-size:12px}
+.notice{background:#1c1917;border:1px solid #78350f;border-radius:12px;padding:16px;color:#fcd34d;font-size:13px;margin-top:16px}
+.steps{counter-reset:s;list-style:none}
+.steps li{counter-increment:s;padding:10px 0 10px 44px;position:relative;color:var(--sub);font-size:14px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;background:var(--pri);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px}
+footer{text-align:center;padding:40px 20px;color:var(--sub);font-size:13px;border-top:1px solid var(--border);margin-top:40px}
+a{color:var(--pri2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img class="logo" src="favicon.svg" alt="e-acc">
+  <h1>e-<span>acc</span></h1>
+  <p class="tagline">授权网络工具箱 · 只读链路诊断 · 本地运行</p>
+  <div class="badges">
+    <span class="badge ok">● 只读诊断</span>
+    <span class="badge ok">● 不代理流量</span>
+    <span class="badge">● 不绕过访问限制</span>
+    <span class="badge">● 开源</span>
+  </div>
+</header>
+
+<section class="card">
+  <h2><span class="dot"></span>下载</h2>
+  <p class="version" id="verText">当前版本 v1.0.0</p>
+  <div class="download-row" style="margin-top:16px">
+    <a class="btn" id="dlMain" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip">⬇ 下载 e-acc.zip</a>
+    <a class="btn ghost" id="dlMirror" href="/e-acc.zip">备用镜像</a>
+  </div>
+  <p class="meta">两个下载源内容一致。GitHub 打不开时用备用镜像。压缩包解压后双击 <code>启动e-acc.bat</code> 或 awa 快捷方式即可运行。</p>
+  <div class="notice">这套工具只做只读诊断和配置生成：测延迟、优选 DNS、生成 preconnect/缓存头配置。<b>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</b></div>
+</section>
+
+<section class="card">
+  <h2><span class="dot"></span>能做什么</h2>
+  <div class="grid">
+    <div class="feature"><h3>内网连接</h3><p>官方 WireGuard，导入配置、连接/断开、状态查询。必须在配置里标记授权才允许连接，操作写审计日志。</p></div>
+    <div class="feature"><h3>链路优化</h3><p>鹰角全站一键诊断：延迟、TCP 端口、DNS 优选、MTU 探测。只读探测，不碰对方服务器。</p></div>
+    <div class="feature"><h3>网站加速</h3><p>扫描本机已安装软件，识别官方联网域名批量诊断；生成 preconnect、缓存头、懒加载配置片段。</p></div>
+    <div class="feature"><h3>自动更新</h3><p>检查 GitHub Releases，有新版本一键更新。只换程序文件，config 和日志不动，并自动重建桌面快捷方式。</p></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="dot"></span>快速开始</h2>
+  <ol class="steps">
+    <li>下载 <code>e-acc.zip</code> 并解压到任意目录</li>
+    <li>从桌面 awa 目录双击 e-acc 快捷方式，或运行 <code>启动e-acc.bat</code></li>
+    <li>默认打开「链路优化」页，点「鹰角全站诊断」即可看到各站连通延迟</li>
+    <li>网站加速页点「扫描已装软件」识别本机软件的联网端点并诊断</li>
+  </ol>
+</section>
+
+<section class="card">
+  <h2><span class="dot"></span>预置诊断目标</h2>
+  <table>
+    <tr><th>站点</th><th>域名</th></tr>
+    <tr><td>鹰角官网</td><td><code>www.hypergryph.com</code></td></tr>
+    <tr><td>明日方舟国服</td><td><code>ak.hypergryph.com</code></td></tr>
+    <tr><td>终末地</td><td><code>endfield.hypergryph.com</code></td></tr>
+    <tr><td>来自星尘</td><td><code>exa.hypergryph.com</code></td></tr>
+    <tr><td>泡姆泡姆</td><td><code>popucom.hypergryph.com</code></td></tr>
+    <tr><td>森空岛</td><td><code>www.skland.com</code></td></tr>
+    <tr><td>招聘 / 客服</td><td><code>career.hypergryph.com</code> / <code>customer-service.hypergryph.com</code></td></tr>
+    <tr><td>海外发行</td><td><code>gryphline.com</code> / <code>ak.gryphline.com</code> / <code>arknights.global</code></td></tr>
+  </table>
+</section>
+
+<footer>
+  e-acc · <a href="https://github.com/MC-Creator-Jerry/e-acc" target="_blank" rel="noopener">GitHub 仓库</a> · 本地运行，不上传任何诊断数据<br>
+  © 2026 Jerry
+</footer>
+</div>
+<script>
+fetch('/version.json').then(r=>r.json()).then(v=>{
+  document.getElementById('verText').textContent='当前版本 v'+v.version;
+  document.getElementById('dlMain').href=v.releaseBase+'/releases/latest/download/'+v.releaseAsset;
+}).catch(()=>{});
+</script>
+</body>
+</html>

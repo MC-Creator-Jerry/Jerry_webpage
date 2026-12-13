@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-13",
   "note": "产品清单唯一真相源。改这里即可让 小蓝页产品页 / 帮助中心 同步更新（顶栏搜索另见 functions/api/search.js）。",
   "products": [
     {
@@ -19,7 +19,28 @@
       "verId": "cleanoptVer",
       "verZh": "2026.1207.2020 · 立即下载",
       "verEn": "2026.1207.2020 · Download now",
-      "tag": { "zh": "持续维护中", "en": "Maintained" }
+      "tag": {
+        "zh": "持续维护中",
+        "en": "Maintained"
+      }
+    },
+    {
+      "id": "e-acc",
+      "name": "e-acc 网络工具箱",
+      "en": "e-acc Toolbox",
+      "type": "software",
+      "img": "/icons/e-acc.svg",
+      "shape": "round",
+      "url": "https://e-acc.pages.dev/",
+      "external": true,
+      "desc": "授权网络工具箱：鹰角全站只读诊断、DNS 优选、网站加速配置生成。",
+      "descEn": "Authorized network toolbox: read-only diagnostics, DNS optimization, web acceleration config.",
+      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 工具 软件 授权",
+      "since": "2026-12-13",
+      "tag": {
+        "zh": "持续维护中",
+        "en": "Maintained"
+      }
     },
     {
       "id": "launcher",

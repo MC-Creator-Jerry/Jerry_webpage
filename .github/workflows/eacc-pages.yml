@@ -11,12 +11,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Fetch e-acc release asset
+      - name: Fetch latest e-acc release asset
         run: |
           set -euo pipefail
-          VER=$(jq -r .version _sites/e-acc/version.json)
-          echo "Fetching e-acc v$VER"
-          curl -fL --retry 3 -o _sites/e-acc/e-acc.zip "https://github.com/MC-Creator-Jerry/e-acc/releases/download/v$VER/e-acc.zip"
+          TAG=$(curl -fsSL https://api.github.com/repos/MC-Creator-Jerry/e-acc/releases/latest | jq -r .tag_name)
+          echo "Fetching e-acc $TAG"
+          curl -fL --retry 3 -o _sites/e-acc/e-acc.zip "https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip"
           test $(stat -c%s _sites/e-acc/e-acc.zip) -gt 10000
       - name: Create Pages project if missing
         env:

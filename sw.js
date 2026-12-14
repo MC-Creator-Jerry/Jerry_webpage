@@ -1,7 +1,7 @@
-/* Service Worker 20261109a — 静态壳缓存 + 推送通知
+/* Service Worker 20261214a — 静态壳缓存 + 推送通知
    策略：HTML = network-first（在线永远拿最新，离线回退缓存）；静态资源 = cache-first。
    /api/ 与 /sso/ 等动态接口一律不拦截、不缓存。 */
-var CACHE = 'jerry-shell-v1';
+var CACHE = 'jerry-shell-v2';
 self.addEventListener('install', function (e) {
   e.waitUntil(Promise.all([
     caches.open(CACHE).then(function (c) { return c.add('./').catch(function () {}); }),
@@ -20,6 +20,7 @@ self.addEventListener('fetch', function (e) {
   try { u = new URL(req.url); } catch (err) { return; }
   if (u.origin !== self.location.origin) return;
   if (u.pathname.indexOf('/api/') >= 0 || u.pathname.indexOf('/sso/') >= 0) return;
+  if (u.pathname.indexOf('/data/') >= 0) return;
   var html = req.mode === 'navigate' || (req.headers.get('accept') || '').indexOf('text/html') >= 0;
   if (html) {
     e.respondWith(fetch(req).then(function (r) {

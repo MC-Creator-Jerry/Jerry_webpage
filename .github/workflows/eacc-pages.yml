@@ -18,6 +18,8 @@ jobs:
           echo "Fetching e-acc $TAG"
           curl -fL --retry 3 -o _sites/e-acc/e-acc.zip "https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip"
           test $(stat -c%s _sites/e-acc/e-acc.zip) -gt 10000
+          curl -fL --retry 3 -o _sites/e-acc/e-acc-setup.exe "https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe"
+          test $(stat -c%s _sites/e-acc/e-acc-setup.exe) -gt 1000000
       - name: Create Pages project if missing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

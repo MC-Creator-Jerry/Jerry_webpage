@@ -2,5 +2,6 @@
   "version": "1.5.0",
   "releaseBase": "https://github.com/MC-Creator-Jerry/e-acc",
   "releaseAsset": "e-acc.zip",
-  "updated": "2026-12-14"
+  "setupAsset": "e-acc-setup.exe",
+  "updated": "2026-12-15"
 }

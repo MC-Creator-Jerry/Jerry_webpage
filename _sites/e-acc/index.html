@@ -64,10 +64,12 @@ a{color:var(--pri2)}
   <h2><span class="dot"></span>下载</h2>
   <p class="version" id="verText">正在读取 GitHub 最新版本…</p>
   <div class="download-row" style="margin-top:16px">
-    <a class="btn" id="dlMain" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip">⬇ 下载 e-acc.zip</a>
-    <a class="btn ghost" id="dlMirror" href="/e-acc.zip">备用镜像</a>
+    <a class="btn" id="dlSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe">⬇ 下载安装包 (exe)</a>
+    <a class="btn ghost" id="dlMain" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip">下载 zip 压缩包</a>
+    <a class="btn ghost" id="dlSetupMirror" href="/e-acc-setup.exe">安装包备用镜像</a>
+    <a class="btn ghost" id="dlMirror" href="/e-acc.zip">zip 备用镜像</a>
   </div>
-  <p class="meta">两个下载源内容一致。GitHub 打不开时用备用镜像。压缩包解压后双击 <code>e-acc.lnk</code> 快捷方式即可运行（无终端窗口）。</p>
+  <p class="meta">推荐安装包：双击 <code>e-acc-setup.exe</code> 自动解压到 <code>%LOCALAPPDATA%\e-acc</code>，创建桌面和开始菜单快捷方式，全程无终端窗口；升级时保留 <code>config/settings.json</code>。zip 仅供手动部署。GitHub 打不开时用备用镜像。</p>
   <div class="notice">这套工具只做只读诊断和配置生成：测延迟、优选 DNS、生成 preconnect/缓存头配置。<b>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</b></div>
 </section>
 
@@ -115,23 +117,28 @@ a{color:var(--pri2)}
 (function(){
   var verText = document.getElementById('verText');
   var dlMain = document.getElementById('dlMain');
+  var dlSetup = document.getElementById('dlSetup');
   var API = 'https://api.github.com/repos/MC-Creator-Jerry/e-acc/releases/latest';
-  var FALLBACK = 'https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip';
-  function show(tag, url, source){
+  var FALLBACK_ZIP = 'https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip';
+  var FALLBACK_SETUP = 'https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe';
+  function show(tag, zipUrl, setupUrl, source){
     verText.textContent = '最新版本 ' + tag + ' · 来自 ' + source;
-    dlMain.href = url || FALLBACK;
+    dlMain.href = zipUrl || FALLBACK_ZIP;
+    dlSetup.href = setupUrl || FALLBACK_SETUP;
   }
   fetch(API, {cache:'no-store'})
     .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(function(d){
       var tag = d.tag_name || '';
-      var asset = (d.assets||[]).filter(function(a){ return a.name === 'e-acc.zip'; })[0];
-      show(tag, asset && asset.browser_download_url, 'GitHub Releases');
+      var assets = d.assets || [];
+      var zipAsset = assets.filter(function(a){ return a.name === 'e-acc.zip'; })[0];
+      var setupAsset = assets.filter(function(a){ return a.name === 'e-acc-setup.exe'; })[0];
+      show(tag, zipAsset && zipAsset.browser_download_url, setupAsset && setupAsset.browser_download_url, 'GitHub Releases');
     })
     .catch(function(){
       fetch('/version.json', {cache:'no-store'})
         .then(function(r){ return r.json(); })
-        .then(function(v){ show('v'+v.version, null, '本地清单（离线）'); })
+        .then(function(v){ show('v'+v.version, null, null, '本地清单（离线）'); })
         .catch(function(){ verText.textContent = '版本信息暂不可用 · 下载始终为最新版'; });
     });
 })();

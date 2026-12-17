@@ -1,7 +1,7 @@
 {
-  "version": "1.6.1",
+  "version": "1.7.0",
   "releaseBase": "https://github.com/MC-Creator-Jerry/e-acc",
   "releaseAsset": "e-acc.zip",
   "setupAsset": "e-acc-setup.exe",
-  "updated": "2026-12-15"
+  "updated": "2026-12-17"
 }

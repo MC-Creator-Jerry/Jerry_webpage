@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-07",
   "note": "产品清单唯一真相源。改这里即可让 小蓝页产品页 / 帮助中心 同步更新（顶栏搜索另见 functions/api/search.js）。",
   "products": [
     {
@@ -9,8 +9,8 @@
       "type": "software",
       "img": "/icons/cleanopt.svg",
       "shape": "round",
-      "url": "/products/cleanopt/",
-      "external": false,
+      "url": "https://phantalcon-opt.pages.dev/",
+      "external": true,
       "desc": "Windows 系统清理与内存优化小工具。",
       "descEn": "Windows system cleanup and memory optimization tool.",
       "keys": "clean cleanopt 清理 优化 加速 内存 系统 垃圾 windows 工具 软件",
@@ -19,24 +19,6 @@
       "verId": "cleanoptVer",
       "verZh": "2026.1207.2020 · 立即下载",
       "verEn": "2026.1207.2020 · Download now",
-      "tag": {
-        "zh": "持续维护中",
-        "en": "Maintained"
-      }
-    },
-    {
-      "id": "e-acc",
-      "name": "e-acc 网络工具箱",
-      "en": "e-acc Toolbox",
-      "type": "software",
-      "img": "/icons/e-acc.svg",
-      "shape": "round",
-      "url": "https://e-acc.pages.dev/",
-      "external": true,
-      "desc": "授权网络工具箱：鹰角全站只读诊断、DNS 优选、网站加速配置生成。",
-      "descEn": "Authorized network toolbox: read-only diagnostics, DNS optimization, web acceleration config.",
-      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 工具 软件 授权",
-      "since": "2026-12-13",
       "tag": {
         "zh": "持续维护中",
         "en": "Maintained"
@@ -78,7 +60,7 @@
       "type": "site",
       "img": "/icons/news.svg",
       "shape": "round",
-      "url": "https://mc-creator-jerry.github.io/daily-news/",
+      "url": "https://jerrynews.pages.dev/",
       "external": true,
       "desc": "每日双语全球要闻，10 大领域实时更新。",
       "descEn": "Daily bilingual world news across 10 fields, updated every day.",
@@ -175,6 +157,27 @@
       "keys": "calendar jerry 日历 日程 时间 日期 安排 计划 schedule 提醒",
       "doc": "/helpcenter/calendar-doc/",
       "since": "2026-10-28"
+    },
+    {
+      "id": "e-acc",
+      "name": "e-acc 网络工具箱",
+      "en": "e-acc Toolbox",
+      "type": "software",
+      "img": "/icons/e-acc.svg",
+      "shape": "round",
+      "url": "https://e-acc.pages.dev/",
+      "external": true,
+      "desc": "授权网络工具箱：全站并发只读诊断（鹰角优先）、逐跳丢包、延迟趋势、一键体检、DNS 预热与加速对比，一键安装包。",
+      "descEn": "Authorized network toolbox: parallel read-only diagnostics (Hypergryph first), hop loss, latency trends, checkup, DNS warmup, one-click installer.",
+      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 丢包 体检 工具 软件 授权",
+      "since": "2026-12-13",
+      "tag": {
+        "zh": "持续维护中",
+        "en": "Maintained"
+      },
+      "verId": "eaccVer",
+      "verZh": "v1.7.1 · 全站诊断口径修正",
+      "verEn": "v1.7.1 · Diagnostics label fix"
     }
   ]
 }

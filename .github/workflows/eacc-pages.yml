@@ -16,10 +16,26 @@ jobs:
           set -euo pipefail
           TAG=$(curl -fsSL https://api.github.com/repos/MC-Creator-Jerry/e-acc/releases/latest | jq -r .tag_name)
           echo "Fetching e-acc $TAG"
-          curl -fL --retry 3 -o _sites/e-acc/e-acc.zip "https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip"
-          test $(stat -c%s _sites/e-acc/e-acc.zip) -gt 10000
-          curl -fL --retry 3 -o _sites/e-acc/e-acc-setup.exe "https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe"
-          test $(stat -c%s _sites/e-acc/e-acc-setup.exe) -gt 1000000
+          # setup.exe 由另一 Actions 异步重建上传，可能与本 workflow 触发竞态：
+          # curl --retry 不重试 HTTP 404，附件未就位会直接失败。改为轮询等待，最多 5 分钟。
+          mkdir -p _sites/e-acc
+          fetch_asset() {
+            local name="$1" minsize="$2" url="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/$1"
+            local out="_sites/e-acc/$1"
+            for i in $(seq 1 30); do
+              if curl -fsSL -o "$out" "$url" && [ "$(stat -c%s "$out" 2>/dev/null || echo 0)" -gt "$minsize" ]; then
+                echo "$name ready ($(stat -c%s "$out") bytes) at try $i"
+                return 0
+              fi
+              echo "$name not ready (try $i/30), wait 10s..."
+              rm -f "$out"
+              sleep 10
+            done
+            echo "ERROR: $name still unavailable after 5 min" >&2
+            return 1
+          }
+          fetch_asset e-acc.zip 10000
+          fetch_asset e-acc-setup.exe 1000000
       - name: Create Pages project if missing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

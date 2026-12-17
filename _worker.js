@@ -4,6 +4,16 @@ const BACKEND = 'https://79137f8d.mc-creator-jerry-webpage.pages.dev';
 const BACKEND_ORIGIN = new URL(BACKEND).origin;
 const PROXY_PREFIXES = ['/api/', '/img/'];
 const CONTACT_ORIGIN = 'https://jerrycontact.pages.dev';
+// 允许携带凭证跨域读取本域 API 的来源白名单。绝不能回显任意 Origin：
+// xl_pwd_session 是 SameSite=None，任意 Origin 反射 + allow-credentials 会让恶意站点读到私信/资料。
+const CORS_ALLOW = [
+  CONTACT_ORIGIN, 'https://jerrybookstation.pages.dev', 'https://jerrymusic.pages.dev',
+  'https://jerryteahouse.pages.dev', 'https://jerrypianyu.pages.dev',
+  'https://mc-creator-jerry-webpage.pages.dev', 'https://jerrynews.pages.dev'
+];
+function allowedCorsOrigin(origin) {
+  return CORS_ALLOW.indexOf(String(origin || '')) !== -1 ? origin : '';
+}
 
 // 展示层身份口径：A=Admin（管理员）、U=User（普通成员）、V=Viewer（审核）。
 // 只改对外展示的 UID，不改 KV 里的 uid:<login> 序号与账号数据。
@@ -14,6 +24,17 @@ const UID_OVERRIDES = {
   'jerryprdservice@163.com': 'A0000000002'
 };
 const OWNER_LOGINS = new Set(['mc-creator-jerry', 'jerryjwx@163.com', 'jerryprdservice@163.com']);
+
+// 产品版本展示层覆盖：旧不可变后端的 product:cleanopt 仍指向 12-11 旧版，
+// 但 2026.1207.2020 已正式发布（GitHub Release + 小蓝页镜像 zip 均在线）。
+// 只覆盖对外展示字段，不改旧后端数据；管理员在产品页保存后会自动写回新版本。
+const PRODUCT_OVERRIDES = {
+  cleanopt: {
+    version: '2026.1207.2020',
+    downloadUrl: 'https://github.com/MC-Creator-Jerry/CleanOpt/releases/download/v2026.1207.2020/install_CleanOpt_2026.1207.2020.zip',
+    history: { version: '2026.1207.2020', date: '2026-12-07', notes: 'P0-P6 竞品差距项全部补齐：垃圾扫描单次枚举、缓存计数与自定义规则修复、计划任务参数修正、lint.ps1 质量门禁与单元测试；登录弹窗与两页底部品牌图统一。' }
+  }
+};
 
 // ——— 站内私信（im）：发件者 -> 服务器 KV -> 收件者 ———
 // 会话 key 用双方登录名排序拼接，保证两人共享同一条 thread。
@@ -27,6 +48,10 @@ const IM_PRESENCE_PREFIX = 'im:presence:';
 const IM_FILE_PREFIX = 'im:file:';
 const IM_NOTICE_PREFIX = 'im:notice:';
 const IM_CALL_PREFIX = 'im:call:';
+// 双向好友：关系 key 双方登录名排序规范化；申请 key 用 from>to 方向。
+const FRIEND_PREFIX = 'friend:';        // friend:<a|b>  -> { since, by }
+const FRIENDREQ_PREFIX = 'friendreq:';  // friendreq:<from|to> -> { since }
+const FRIENDREQ_INDEX_PREFIX = 'friendreq-in:'; // friendreq-in:<to> -> [from,...]
 function imCallKey(a, b) { return IM_CALL_PREFIX + [String(a).toLowerCase(), String(b).toLowerCase()].sort().join('|'); }
 // 通知：给某个登录写一条事件（新私信 / 群聊 @我），保留最近 60 条。
 async function imPushNotice(env, toLogin, notice) {
@@ -491,6 +516,66 @@ function corsHeaders(origin) {
 const PWD_COOKIE = 'xl_pwd_session';
 const PWD_SECRET = 'jerry-pwd-login-20261204-b7e9c1f4a6d28305e7ab02c9d6f1843a';
 
+// ——— OAuth2/OIDC（Google + Microsoft）凭据从 env 读，未配则降级 ———
+const OAUTH_DEF = {
+  google: {
+    name: 'Google',
+    auth: 'https://accounts.google.com/o/oauth2/v2/auth',
+    token: 'https://oauth2.googleapis.com/token',
+    userinfo: 'https://openidconnect.googleapis.com/v1/userinfo',
+    scope: 'openid email profile',
+    idKey: 'GOOGLE_CLIENT_ID', secretKey: 'GOOGLE_CLIENT_SECRET', prefix: 'google:'
+  },
+  ms: {
+    name: 'Microsoft',
+    auth: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    userinfo: 'https://graph.microsoft.com/oidc/userinfo',
+    scope: 'openid profile email User.Read',
+    idKey: 'MS_CLIENT_ID', secretKey: 'MS_CLIENT_SECRET', prefix: 'ms:'
+  }
+};
+function oauthConfigured(env, p) {
+  const d = OAUTH_DEF[p];
+  return !!(d && env[d.idKey] && env[d.secretKey]);
+}
+function oauthRandom() {
+  const a = new Uint8Array(24);
+  crypto.getRandomValues(a);
+  return Array.from(a).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+function oauthSafeNext(v) {
+  const s = String(v || '');
+  // 跨站登录入口（联系站/书栈/音乐/茶馆/片屿）传完整 URL：只允许白名单 origin
+  if (/^https:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      const allow = ['https://jerrycontact.pages.dev', 'https://jerrybookstation.pages.dev',
+        'https://jerrymusic.pages.dev', 'https://jerryteahouse.pages.dev',
+        'https://jerrypianyu.pages.dev', 'https://mc-creator-jerry-webpage.pages.dev',
+        'https://jerrynews.pages.dev'];
+      if (allow.indexOf(u.origin) !== -1) return s;
+    } catch (e) {}
+    return '/';
+  }
+  if (!s || s[0] !== '/' || s[1] === '/' || s.indexOf('\\') >= 0) return '/';
+  return s;
+}
+function oauthStateCookie(state) {
+  return 'xl_oauth_state=' + encodeURIComponent(state) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600';
+}
+function oauthClearStateCookie() {
+  return 'xl_oauth_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+}
+function oauthRedirect(location, cookies) {
+  const h = new Headers();
+  (cookies || []).forEach(function (c) { h.append('set-cookie', c); });
+  h.set('location', location);
+  h.set('cache-control', 'no-store');
+  return new Response(null, { status: 302, headers: h });
+}
+
+
 function b64url(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
@@ -599,6 +684,22 @@ async function pwdMe(request, env) {
   if (!token) return null;
   const d = await verifyJwt(token);
   if (!d) return null;
+  // OAuth 用户：JWT 自带身份快照，不查 acct（KV 里没有外部账号）
+  if (d.extProfile) {
+    const p = d.extProfile;
+    const base = await buildPwdMe(env, p.login);
+    return Object.assign({}, base || {
+      login: p.login, name: p.name, display_name: p.name,
+      avatar: p.avatar_url || '', email: p.email || '',
+      uid: p.uid || '', isAdmin: false, isReviewer: false, role: 'user'
+    }, {
+      login: p.login, name: p.name, display_name: p.name,
+      avatar: p.avatar_url || '', email: p.email || '',
+      uid: p.uid || (base && base.uid) || '',
+      isAdmin: !!(base && base.isAdmin), isReviewer: !!(base && base.isReviewer),
+      provider: p.provider || ''
+    });
+  }
   return await buildPwdMe(env, d.login);
 }
 function jsonWithCors(obj, origin, status) {
@@ -613,13 +714,135 @@ function jsonWithCors(obj, origin, status) {
   return r;
 }
 
+// ——— 双向好友（申请 → 同意 → 互为好友）———
+// 关系存 USER_PREFS KV：friend:<a|b> 规范化 key；申请存 friendreq:<from|to> 与收件箱索引。
+function friendPair(a, b) { return [String(a).toLowerCase(), String(b).toLowerCase()].sort(); }
+function friendKey(a, b) { var p = friendPair(a, b); return FRIEND_PREFIX + p[0] + '|' + p[1]; }
+function reqKey(from, to) { return FRIENDREQ_PREFIX + String(from).toLowerCase() + '|' + String(to).toLowerCase(); }
+function reqInboxKey(to) { return FRIENDREQ_INDEX_PREFIX + String(to).toLowerCase(); }
+async function friendRel(env, a, b) {
+  if (!a || !b) return false;
+  return !!(await env.USER_PREFS.get(friendKey(a, b), 'json'));
+}
+async function pendingAdd(env, from, to) {
+  var k = reqInboxKey(to);
+  var list = (await env.USER_PREFS.get(k, 'json')) || [];
+  var f = String(from).toLowerCase();
+  if (list.indexOf(f) === -1) { list.push(f); await env.USER_PREFS.put(k, JSON.stringify(list)); }
+}
+async function pendingRemove(env, from, to) {
+  var k = reqInboxKey(to);
+  var list = (await env.USER_PREFS.get(k, 'json')) || [];
+  var f = String(from).toLowerCase();
+  var i = list.indexOf(f);
+  if (i !== -1) { list.splice(i, 1); await env.USER_PREFS.put(k, JSON.stringify(list)); }
+}
+async function handleFriend(request, env, url, me, requestOrigin) {
+  var origin = allowedCorsOrigin(requestOrigin);
+  var method = request.method;
+  // OPTIONS 预检
+  if (method === 'OPTIONS') return jsonWithCors({ ok: true }, origin);
+  if (!me || !me.login) return jsonWithCors({ ok: false, error: 'unauthorized' }, origin, 401);
+  var meL = String(me.login).toLowerCase();
+
+  if (method === 'GET') {
+    var target = String(url.searchParams.get('target') || '').toLowerCase();
+    var view = url.searchParams.get('view') || 'status';
+    if (view === 'inbox') {
+      var inc = (await env.USER_PREFS.get(reqInboxKey(meL), 'json')) || [];
+      var inbox = [];
+      for (var i = 0; i < inc.length; i++) {
+        var r = await env.USER_PREFS.get(reqKey(inc[i], meL), 'json');
+        if (r) inbox.push({ login: inc[i], since: r.since });
+      }
+      return jsonWithCors({ ok: true, inbox: inbox }, origin);
+    }
+    if (view === 'list') {
+      // 关系列表无法反查 KV key，遍历收件箱索引不够——用单独维护的好友索引。
+      var idx = (await env.USER_PREFS.get('friend-index:' + meL, 'json')) || [];
+      var friends = [];
+      for (var j = 0; j < idx.length; j++) {
+        if (await friendRel(env, meL, idx[j])) friends.push({ login: idx[j] });
+      }
+      return jsonWithCors({ ok: true, friends: friends }, origin);
+    }
+    // status：与目标用户的关系 + 我发出的/收到的申请
+    var isFriend = await friendRel(env, meL, target);
+    var outgoing = !!(target && await env.USER_PREFS.get(reqKey(meL, target), 'json'));
+    var incoming = !!(target && await env.USER_PREFS.get(reqKey(target, meL), 'json'));
+    var rel = isFriend ? 'friend' : (incoming ? 'incoming' : (outgoing ? 'outgoing' : 'none'));
+    return jsonWithCors({ ok: true, self: target === meL, target: target, relation: rel,
+      friend: isFriend, outgoing: outgoing, incoming: incoming }, origin);
+  }
+
+  if (method === 'POST') {
+    var body;
+    try { body = await request.json(); } catch (e) { body = {}; }
+    var action = String(body.action || '');
+    var who = String(body.target || '').toLowerCase();
+    if (!who) return jsonWithCors({ ok: false, error: 'no target' }, origin, 400);
+    if (who === meL) return jsonWithCors({ ok: false, error: 'cannot_self' }, origin, 400);
+
+    if (action === 'request') {
+      if (await friendRel(env, meL, who)) return jsonWithCors({ ok: true, relation: 'friend' }, origin);
+      // 对方已申请我 → 直接互加，等价于同意
+      if (await env.USER_PREFS.get(reqKey(who, meL), 'json')) {
+        await env.USER_PREFS.put(friendKey(meL, who), JSON.stringify({ since: Date.now(), by: meL }));
+        await pendingRemove(env, who, meL);
+        await env.USER_PREFS.delete(reqKey(who, meL));
+        var idxA = (await env.USER_PREFS.get('friend-index:' + meL, 'json')) || [];
+        var idxB = (await env.USER_PREFS.get('friend-index:' + who, 'json')) || [];
+        if (idxA.indexOf(who) === -1) idxA.push(who);
+        if (idxB.indexOf(meL) === -1) idxB.push(meL);
+        await env.USER_PREFS.put('friend-index:' + meL, JSON.stringify(idxA));
+        await env.USER_PREFS.put('friend-index:' + who, JSON.stringify(idxB));
+        return jsonWithCors({ ok: true, relation: 'friend' }, origin);
+      }
+      await env.USER_PREFS.put(reqKey(meL, who), JSON.stringify({ since: Date.now() }));
+      await pendingAdd(env, meL, who);
+      return jsonWithCors({ ok: true, relation: 'outgoing' }, origin);
+    }
+    if (action === 'accept') {
+      if (!await env.USER_PREFS.get(reqKey(who, meL), 'json')) return jsonWithCors({ ok: false, error: 'no request' }, origin, 400);
+      await env.USER_PREFS.put(friendKey(meL, who), JSON.stringify({ since: Date.now(), by: meL }));
+      await pendingRemove(env, who, meL);
+      await env.USER_PREFS.delete(reqKey(who, meL));
+      var ai = (await env.USER_PREFS.get('friend-index:' + meL, 'json')) || [];
+      var bi = (await env.USER_PREFS.get('friend-index:' + who, 'json')) || [];
+      if (ai.indexOf(who) === -1) ai.push(who);
+      if (bi.indexOf(meL) === -1) bi.push(meL);
+      await env.USER_PREFS.put('friend-index:' + meL, JSON.stringify(ai));
+      await env.USER_PREFS.put('friend-index:' + who, JSON.stringify(bi));
+      return jsonWithCors({ ok: true, relation: 'friend' }, origin);
+    }
+    if (action === 'decline' || action === 'cancel') {
+      var from = action === 'decline' ? who : meL;
+      var to = action === 'decline' ? meL : who;
+      await env.USER_PREFS.delete(reqKey(from, to));
+      await pendingRemove(env, from, to);
+      return jsonWithCors({ ok: true, relation: 'none' }, origin);
+    }
+    if (action === 'remove') {
+      await env.USER_PREFS.delete(friendKey(meL, who));
+      var ia = (await env.USER_PREFS.get('friend-index:' + meL, 'json')) || [];
+      var ib = (await env.USER_PREFS.get('friend-index:' + who, 'json')) || [];
+      ia = ia.filter(function (x) { return x !== who; });
+      ib = ib.filter(function (x) { return x !== meL; });
+      await env.USER_PREFS.put('friend-index:' + meL, JSON.stringify(ia));
+      await env.USER_PREFS.put('friend-index:' + who, JSON.stringify(ib));
+      return jsonWithCors({ ok: true, relation: 'none' }, origin);
+    }
+    return jsonWithCors({ ok: false, error: 'unknown action' }, origin, 400);
+  }
+  return jsonWithCors({ ok: false, error: 'method not allowed' }, origin, 405);
+}
 
 // ——— 账号认证（verify）：用户递交其他平台账号 → 审核员/管理员审查 → 头像角标 ———
 // 状态：pending 待审 / approved 已认证（蓝A） / rejected 已驳回 / punished 已处罚（黄A）
 const VERIFY_APP_PREFIX = 'verify:app:';
 const VERIFY_REVIEWERS = 'verify:reviewers';
-// 站长账号强制蓝A（A0000000001 = jerryjwx@163.com 展示 UID），不依赖 KV 是否写入成功。
-const VERIFY_FORCED = { 'jerryjwx@163.com': 'approved', 'mc-creator-jerry': 'approved' };
+// 站长账号强制蓝A（A0000000001 = jerryjwx@163.com；A0000000002 = jerryprdservice@163.com），不依赖 KV 是否写入成功。
+const VERIFY_FORCED = { 'jerryjwx@163.com': 'approved', 'mc-creator-jerry': 'approved', 'jerryprdservice@163.com': 'approved' };
 function verifyKey(login) { return VERIFY_APP_PREFIX + String(login || '').trim().toLowerCase(); }
 async function verifyReviewers(env) {
   const arr = await env.USER_PREFS.get(VERIFY_REVIEWERS, 'json');
@@ -647,7 +870,7 @@ async function isReviewerOf(env, login) {
 }
 function allowedVerifyOrigins(origin, isContactFlow) {
   const list = [CONTACT_ORIGIN, 'https://jerrybookstation.pages.dev', 'https://jerrymusic.pages.dev',
-    'https://jerryteahouse.pages.dev', 'https://jerrypianyu.pages.dev'];
+    'https://jerryteahouse.pages.dev', 'https://jerrypianyu.pages.dev', 'https://jerrynews.pages.dev'];
   return (list.indexOf(origin) !== -1 || isContactFlow) ? (origin || CONTACT_ORIGIN) : '';
 }
 function safeStr(v, n) { return String(v == null ? '' : v).slice(0, n || 200); }
@@ -686,10 +909,253 @@ function qrLoginCookie(token) {
   return PWD_COOKIE + '=' + encodeURIComponent(token) + '; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=' + (30 * 86400);
 }
 
-export default {
-  async fetch(request, env) {
+// ——— 站点级防火墙 / 安全响应头 ———
+// Cloudflare 账号 token 没有 zone/rulesets 权限，WAF 无法用 API 配置；
+// 这里在 Worker 统一出口做最小防线：拦配置/扫描路径 + 统一安全头。
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Permissions-Policy': 'geolocation=(), microphone=()',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' https: data:; media-src 'self' https: blob:; connect-src 'self'; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+};
+const FIREWALL_BLOCKED = new Set([
+  '/wrangler.toml', '/wrangler.json', '/wrangler.jsonc', '/.assetsignore',
+  '/.dev.vars', '/.env', '/.env.local', '/.env.production'
+]);
+const FIREWALL_PROBE = [
+  '/wp-login', '/wp-admin', '/xmlrpc.php', '/phpmyadmin',
+  '/.git/', '/.aws/', '/.ssh/', '/.htpasswd', '/.htaccess', '/.DS_Store'
+];
+function isFirewallBlocked(pathname) {
+  const p = String(pathname || '').toLowerCase();
+  if (FIREWALL_BLOCKED.has(p)) return true;
+  for (const probe of FIREWALL_PROBE) if (p.indexOf(probe) >= 0) return true;
+  return /\.(php|sql|bak|old|swp)$/.test(p);
+}
+function applySecurityHeaders(res) {
+  try {
+    // ASSETS.fetch 返回的 Headers 是 immutable，直接 set 会抛错并被吞掉；
+    // 必须复制成可变 Headers，再用同一 body/status 重建 Response。
+    const h = new Headers(res.headers);
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+      if (!h.has(k)) h.set(k, v);
+    }
+    if (res.status === 204 || res.status === 304) {
+      return new Response(null, { status: res.status, statusText: res.statusText, headers: h });
+    }
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) {
+    return res;
+  }
+}
+
+// ===== 新用户引导 /new：站内名字唯一 + 完成标记 =====
+// 身份只认服务端会话；site 只允许本站与联系站，代理层固定传值，不信前端任意指定。
+const ONBOARD_SITES = new Set(['xiaolan', 'contact']);
+async function handleOnboarding(request, env, url, login, site) {
+  const MAX = 16;
+  const VALID = /^[\u4e00-\u9fa5A-Za-z0-9_ ]+$/;
+  const j = (d, s) => new Response(JSON.stringify(d), {
+    status: s || 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+  });
+  const k = 'onboarding:' + site + ':';
+  const path = url.pathname.replace(/^\/api\/onboarding\/?/, '').replace(/\/$/, '');
+  if (path === 'state') {
+    if (!login) return j({ ok: true, done: false, login: '', name: '', needLogin: true });
+    const done = !!(await env.USER_PREFS.get(k + 'done:' + login));
+    const name = (await env.USER_PREFS.get(k + 'name:' + login)) || '';
+    return j({ ok: true, done: done, login: login, name: name });
+  }
+  if (!login) return j({ error: 'unauthorized' }, 401);
+  let owners = {};
+  try { owners = (await env.USER_PREFS.get(k + 'owners', 'json')) || {}; } catch (e) {}
+  if (path === 'check' && request.method === 'GET') {
+    const n = (url.searchParams.get('name') || '').trim();
+    if (n.length < 2 || n.length > MAX || !VALID.test(n)) return j({ error: 'invalid' });
+    const holder = owners[n.toLowerCase()];
+    if (holder && holder !== login) return j({ error: 'taken' });
+    return j({ ok: true });
+  }
+  if (path === 'name' && request.method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const n = String(body.name || '').trim();
+    if (n.length < 2 || n.length > MAX || !VALID.test(n)) return j({ error: 'invalid' });
+    const holder = owners[n.toLowerCase()];
+    if (holder && holder !== login) return j({ error: 'taken' });
+    const old = (await env.USER_PREFS.get(k + 'name:' + login)) || '';
+    if (old && old.toLowerCase() !== n.toLowerCase()) delete owners[old.toLowerCase()];
+    owners[n.toLowerCase()] = login;
+    await env.USER_PREFS.put(k + 'name:' + login, n);
+    await env.USER_PREFS.put(k + 'owners', JSON.stringify(owners));
+    return j({ ok: true, name: n });
+  }
+  if (path === 'done' && request.method === 'POST') {
+    await env.USER_PREFS.put(k + 'done:' + login, '1');
+    return j({ ok: true });
+  }
+  return j({ error: 'not_found' }, 404);
+}
+
+// ===== 页面布局编辑 /api/page-edit（站主「更改当前页面布局」）=====
+// 背景：旧 Functions（不可变部署 79137f8d）用自有会话鉴权，不认新 Worker 签发的
+// xl_pwd_session JWT，导致用新登录方式的站主保存布局全部 401 → 刷新后回退。
+// 这里在 Worker 原生实现，鉴权用 qrMe()（新 JWT + 旧后端会话都兼容），数据直接
+// 落在 USER_PREFS KV 的 pageedit:<path> / pageedit:draft:<path> 键，读写一致。
+const PAGEEDIT_PREFIX = 'pageedit:';
+const PAGEEDIT_DRAFT_PREFIX = 'pageedit:draft:';
+function normalizePagePath(raw) {
+  var p = String(raw || '');
+  try { var u = new URL(p, 'https://page.local'); p = u.pathname; } catch (e) {}
+  if (!p) p = '/';
+  // 与旧后端一致：首页存 pageedit:/（不是 /index.html）
+  if (p === '/index.html') p = '/';
+  return p;
+}
+function pageEditJson(d, s) {
+  return new Response(JSON.stringify(d), {
+    status: s || 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+  });
+}
+async function handlePageEdit(request, env, url) {
+  const method = request.method;
+  const isDraft = url.searchParams.get('draft') === '1';
+  const path = normalizePagePath(url.searchParams.get('path'));
+  const key = (isDraft ? PAGEEDIT_DRAFT_PREFIX : PAGEEDIT_PREFIX) + path;
+
+  // GET 公开可读（与旧后端一致，匿名也能读已保存布局）
+  if (method === 'GET' || method === 'HEAD') {
+    var data = null;
+    try { data = await env.USER_PREFS.get(key, 'json'); } catch (e) {}
+    if (!data || typeof data !== 'object') data = { edits: {}, blocks: [] };
+    if (!data.edits || typeof data.edits !== 'object') data.edits = {};
+    if (!Array.isArray(data.blocks)) data.blocks = [];
+    return pageEditJson(data);
+  }
+
+  // 写操作：仅站主（新 JWT 或旧会话均可）
+  const me = await qrMe(request, env);
+  const who = (me && (me.login || me.email) || '').toLowerCase();
+  const isOwner = !!(me && (me.isAdmin || OWNER_LOGINS.has(who)));
+  if (!isOwner) return pageEditJson({ error: 'unauthorized' }, 401);
+
+  if (method === 'DELETE') {
+    // 只删草稿键；正式内容不提供删除（与旧后端一致）
+    if (isDraft) await env.USER_PREFS.delete(key);
+    return pageEditJson({ ok: true });
+  }
+
+  if (method === 'POST') {
+    var body = await request.json().catch(function () { return {}; });
+    var bpath = normalizePagePath(body.path || path);
+    var bkey = (body.draft ? PAGEEDIT_DRAFT_PREFIX : PAGEEDIT_PREFIX) + bpath;
+    var edits = (body.edits && typeof body.edits === 'object') ? body.edits : {};
+    var blocks = Array.isArray(body.blocks) ? body.blocks : [];
+    var payload = { edits: edits, blocks: blocks, ts: Date.now() };
+    await env.USER_PREFS.put(bkey, JSON.stringify(payload));
+    return pageEditJson({ ok: true });
+  }
+
+  return pageEditJson({ error: 'method_not_allowed' }, 405);
+}
+
+// ===== 个人资料保存 /api/profile (POST) =====
+// 旧后端 WAF/会话不认新 JWT 导致 401；这里本地化写 KV，键与旧后端一致：profile:<login>
+// GET 仍走旧后端的公开 /api/profile?user=（工作正常），仅在无参 GET 时于下方重写 user。
+const FORBIDDEN_WORDS = ['色情', '赌博', '诈骗', '政冶', '敏感词']; // 与旧后端最小化对齐；前端已有校验
+async function handleProfileWrite(request, env) {
+  const me = await qrMe(request, env);
+  const login = String((me && (me.login || me.email)) || '');
+  if (!login) return jsonWithCors({ error: 'unauthorized' }, '', 401);
+  const body = await request.json().catch(function () { return {}; });
+  const key = 'profile:' + login;
+  let cur = {};
+  try { cur = await env.USER_PREFS.get(key, 'json') || {}; } catch (e) {}
+  // 只接受已知字段，防止越权写 verify/uid 等
+  const patch = {
+    name: String(body.name != null ? body.name : (cur.name || '')).slice(0, 40),
+    about: String(body.about != null ? body.about : (cur.about || '')).slice(0, 5000),
+    skills: Array.isArray(body.skills) ? body.skills.map(function (s) { return String(s).slice(0, 60); }).slice(0, 40) : (cur.skills || []),
+    links: Array.isArray(body.links) ? body.links.filter(function (l) { return l && l.url; }).map(function (l) {
+      return { label: String(l.label || '').slice(0, 40), url: String(l.url).slice(0, 500) };
+    }).slice(0, 40) : (cur.links || []),
+    themeColor: String(body.themeColor != null ? body.themeColor : (cur.themeColor || '')).slice(0, 40),
+    themeId: String(body.themeId != null ? body.themeId : (cur.themeId || '')).slice(0, 40),
+    bannerMode: String(body.bannerMode != null ? body.bannerMode : (cur.bannerMode || '')).slice(0, 40),
+    ghAvatar: !!body.ghAvatar,
+    updated: Date.now()
+  };
+  if (body.ghAvatar === false && body.avatar != null) patch.avatar = String(body.avatar).slice(0, 1000);
+  else if (cur.avatar) patch.avatar = cur.avatar;
+  for (const w of FORBIDDEN_WORDS) {
+    const hay = patch.about + ' ' + patch.name + ' ' + patch.skills.join(' ') + ' ' + patch.links.map(function (l) { return l.label + ' ' + l.url; }).join(' ');
+    if (hay.indexOf(w) !== -1) return jsonWithCors({ error: 'forbidden', word: w }, '', 400);
+  }
+  await env.USER_PREFS.put(key, JSON.stringify(patch));
+  return jsonWithCors({ ok: true }, '');
+}
+
+// ===== 账号状态 /api/account/status (GET) =====
+// 旧后端会话不认新 JWT → 401；Worker 用 KV 里的 acct + oauth linkmap 本地构造。
+async function handleAccountStatus(request, env) {
+  const me = await qrMe(request, env);
+  if (!me || !(me.login || me.email)) return jsonWithCors({ error: 'unauthorized' }, '', 401);
+  const login = String(me.login || me.email);
+  const acct = await findAccount(env, login);
+  const map = await env.USER_PREFS.get('oauth:linkmap:' + login, 'json') || {};
+  const d = {
+    login: login,
+    email: (acct && acct.email) || me.email || '',
+    email_verified: !!(acct && acct.email_verified),
+    github_linked: !!(acct && (acct.gh_id || acct.gh_login)) || !!(me && me.provider === 'github'),
+    github_login: (acct && acct.gh_login) || '',
+    google_linked: !!map.google, google_email: map.google_email || '',
+    ms_linked: !!map.ms, ms_email: map.ms_email || '',
+    locked: !!(acct && acct.locked)
+  };
+  return jsonWithCors(d, '');
+}
+
+async function handleFetch(request, env) {
     const url = new URL(request.url);
-    const proxy = PROXY_PREFIXES.some((p) => url.pathname.startsWith(p)) || url.pathname === '/feed.xml';
+    // Google Search Console HTML 验证文件：Pages 会把 /xxx.html 308 到无扩展名路径，
+    // 这里直接原样返回，确保 Google 抓取精确 URL 时拿到 200。
+    if ((request.method === 'GET' || request.method === 'HEAD') && /^\/google[a-z0-9]+\.html$/.test(url.pathname)) {
+      const body = 'google-site-verification: ' + url.pathname.slice(1);
+      return new Response(request.method === 'HEAD' ? null : body, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate' }
+      });
+    }
+    // 双向好友：本 Worker 原生处理（不与旧后端 Functions 冲突，后者无 /api/friend 路由）。
+    if (url.pathname === '/api/friend' || url.pathname === '/api/friend/') {
+      var fme = await pwdMe(request, env);
+      return applySecurityHeaders(await handleFriend(request, env, url, fme, request.headers.get('Origin') || ''));
+    }
+    // 页面布局编辑：原生实现（旧后端不认新 JWT，详见 handlePageEdit 注释）
+    if (url.pathname === '/api/page-edit') {
+      return applySecurityHeaders(await handlePageEdit(request, env, url));
+    }
+    // 个人资料保存：原生写 KV（GET 仍走旧后端公开接口）
+    if (url.pathname === '/api/profile' && request.method === 'POST') {
+      return applySecurityHeaders(await handleProfileWrite(request, env));
+    }
+    // 账号状态：原生构造（旧后端会话不认新 JWT）
+    if (url.pathname === '/api/account/status' && request.method === 'GET') {
+      return applySecurityHeaders(await handleAccountStatus(request, env));
+    }
+    // 个人资料无参 GET（看自己主页）：旧后端要求其自有会话，新 JWT 会 401。
+    // 重写为公开接口 ?user=<login>，命中旧后端的公开资料读取（原样数据，含 exists/avatar）。
+    if (url.pathname === '/api/profile' && request.method === 'GET' && !url.searchParams.get('user')) {
+      var pme = await qrMe(request, env);
+      if (pme && (pme.login || pme.email)) {
+        url.searchParams.set('user', String(pme.login || pme.email));
+      }
+    }
+    // feed.xml 走本地静态文件（已更新为 jerrynews 入口），不再代理旧后端的旧新闻链接。
+    const proxy = PROXY_PREFIXES.some((p) => url.pathname.startsWith(p));
     const requestOrigin = request.headers.get('Origin') || '';
     const isContact = requestOrigin === CONTACT_ORIGIN;
     const oauthState = url.searchParams.get('state') || '';
@@ -698,9 +1164,94 @@ export default {
     // 密码登录：跨站登录入口（联系站/书栈/音乐/茶馆/片屿）需要带凭证的 CORS。
     const LOGIN_ORIGINS = [
       CONTACT_ORIGIN, 'https://jerrybookstation.pages.dev', 'https://jerrymusic.pages.dev',
-      'https://jerryteahouse.pages.dev', 'https://jerrypianyu.pages.dev'
+      'https://jerryteahouse.pages.dev', 'https://jerrypianyu.pages.dev', 'https://jerrynews.pages.dev'
     ];
     const loginOrigin = LOGIN_ORIGINS.indexOf(requestOrigin) !== -1 ? requestOrigin : '';
+
+    // ——— OAuth2/OIDC（Google + Microsoft） ———
+    if (url.pathname === '/api/oauth/providers' && request.method === 'GET') {
+      const list = Object.keys(OAUTH_DEF).filter(function (p) { return oauthConfigured(env, p); })
+        .map(function (p) { return { id: p, name: OAUTH_DEF[p].name }; });
+      return jsonWithCors({ ok: true, providers: list }, allowedCorsOrigin(requestOrigin));
+    }
+    var oauthMatch = url.pathname.match(/^\/api\/oauth\/(google|ms)\/(start|callback)$/);
+    if (oauthMatch) {
+      const provider = oauthMatch[1];
+      const action = oauthMatch[2];
+      const d = OAUTH_DEF[provider];
+      const redirectUri = url.origin + '/api/oauth/' + provider + '/callback';
+      if (action === 'start') {
+        if (!oauthConfigured(env, provider)) return new Response('This sign-in provider is not configured.', { status: 503 });
+        const state = oauthRandom();
+        const wantsLink = url.searchParams.get('link') === '1';
+        const linkMe = wantsLink ? await pwdMe(request, env) : null;
+        await env.USER_PREFS.put('oauth:state:' + state,
+          JSON.stringify({
+            ts: Date.now(),
+            next: oauthSafeNext(url.searchParams.get('next')),
+            link: wantsLink && !!(linkMe && linkMe.login),
+            login: linkMe ? linkMe.login : ''
+          }),
+          { expirationTtl: 600 });
+        const params = new URLSearchParams({
+          client_id: env[d.idKey], redirect_uri: redirectUri, response_type: 'code',
+          scope: d.scope, state: state, prompt: 'select_account'
+        });
+        return oauthRedirect(d.auth + '?' + params.toString(), [oauthStateCookie(state)]);
+      }
+      // callback
+      const code = url.searchParams.get('code') || '';
+      const state = url.searchParams.get('state') || '';
+      if (!code || !state) return oauthRedirect('/?oauth=bad_params', [oauthClearStateCookie()]);
+      const cookies = request.headers.get('cookie') || '';
+      const sm = cookies.match(/(?:^|;\s*)xl_oauth_state=([^;]+)/);
+      if (!sm || decodeURIComponent(sm[1]) !== state) return oauthRedirect('/?oauth=bad_state', [oauthClearStateCookie()]);
+      let rec = null;
+      try { rec = await env.USER_PREFS.get('oauth:state:' + state, 'json'); } catch (e) {}
+      if (!rec) return oauthRedirect('/?oauth=bad_state', [oauthClearStateCookie()]);
+      try { await env.USER_PREFS.delete('oauth:state:' + state); } catch (e) {}
+      let token = null;
+      try {
+        const tr = await fetch(d.token, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+          body: new URLSearchParams({
+            code: code, client_id: env[d.idKey], client_secret: env[d.secretKey],
+            redirect_uri: redirectUri, grant_type: 'authorization_code'
+          }).toString()
+        });
+        if (tr.ok) token = await tr.json();
+      } catch (e) {}
+      if (!token || !token.access_token) return oauthRedirect('/?oauth=token_failed', [oauthClearStateCookie()]);
+      let info = null;
+      try {
+        const ir = await fetch(d.userinfo, { headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/json' } });
+        if (ir.ok) info = await ir.json();
+      } catch (e) {}
+      if (!info) return oauthRedirect('/?oauth=userinfo_failed', [oauthClearStateCookie()]);
+      const extId = String(info.sub || info.id || '');
+      if (!extId) return oauthRedirect('/?oauth=no_sub', [oauthClearStateCookie()]);
+      const login = String(info.email || info.preferred_username || (d.prefix + extId.slice(-12))).toLowerCase();
+      const profile = {
+        sub: d.prefix + extId, provider: provider, login: login,
+        name: String(info.name || info.given_name || info.email || 'User'),
+        avatar_url: String(info.picture || ''), email: String(info.email || ''),
+        uid: d.prefix === 'google:' ? 'G' + extId.slice(0, 10) : 'M' + extId.slice(0, 10)
+      };
+      // 「链接更多登陆方式」：已登录用户走 link=1 时，只记录绑定关系，不签发新会话。
+      if (rec.link && rec.login) {
+        const mapKey = 'oauth:linkmap:' + rec.login;
+        const map = await env.USER_PREFS.get(mapKey, 'json') || {};
+        map[provider] = d.prefix + extId;
+        map[provider + '_email'] = String(info.email || '');
+        await env.USER_PREFS.put(mapKey, JSON.stringify(map));
+        const sep = rec.next.indexOf('?') >= 0 ? '&' : '?';
+        return oauthRedirect(oauthSafeNext(rec.next) + sep + 'linked=' + encodeURIComponent(provider), [oauthClearStateCookie()]);
+      }
+      const jwt = await signJwt({ login: login, extProfile: profile, iat: Date.now(), exp: Date.now() + 30 * 86400000 });
+      const cookie = PWD_COOKIE + '=' + encodeURIComponent(jwt) + '; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=' + (30 * 86400);
+      return oauthRedirect(oauthSafeNext(rec.next), [cookie, oauthClearStateCookie()]);
+    }
 
 // ——— 扫码登录 API ———
     if (url.pathname === '/api/qr/create' && request.method === 'POST') {
@@ -709,35 +1260,35 @@ export default {
       await env.USER_PREFS.put(QR_PREFIX + sid, JSON.stringify({ poll: poll, status: 'pending', createdAt: Date.now() }), { expirationTtl: QR_TTL });
       const origin = url.origin;
       const qrUrl = origin + '/qr-login.html?sid=' + sid;
-      return jsonWithCors({ ok: true, sid: sid, poll: poll, url: qrUrl }, loginOrigin || requestOrigin);
+      return jsonWithCors({ ok: true, sid: sid, poll: poll, url: qrUrl }, allowedCorsOrigin(loginOrigin || requestOrigin));
     }
 
     if (url.pathname === '/api/qr/status' && request.method === 'GET') {
       const sid = String(url.searchParams.get('sid') || '');
       const poll = String(url.searchParams.get('poll') || '');
-      if (!sid || !poll) return jsonWithCors({ status: 'invalid' }, loginOrigin || requestOrigin, 400);
+      if (!sid || !poll) return jsonWithCors({ status: 'invalid' }, allowedCorsOrigin(loginOrigin || requestOrigin), 400);
       const raw = await env.USER_PREFS.get(QR_PREFIX + sid, 'text');
-      if (!raw) return jsonWithCors({ status: 'expired' }, loginOrigin || requestOrigin);
+      if (!raw) return jsonWithCors({ status: 'expired' }, allowedCorsOrigin(loginOrigin || requestOrigin));
       let d;
-      try { d = JSON.parse(raw); } catch (e) { return jsonWithCors({ status: 'invalid' }, loginOrigin || requestOrigin); }
-      if (d.poll !== poll) return jsonWithCors({ status: 'invalid' }, loginOrigin || requestOrigin, 403);
+      try { d = JSON.parse(raw); } catch (e) { return jsonWithCors({ status: 'invalid' }, allowedCorsOrigin(loginOrigin || requestOrigin)); }
+      if (d.poll !== poll) return jsonWithCors({ status: 'invalid' }, allowedCorsOrigin(loginOrigin || requestOrigin), 403);
       if (d.status === 'pending') {
-        if (Date.now() - (d.createdAt || 0) > QR_TTL * 1000) return jsonWithCors({ status: 'expired' }, loginOrigin || requestOrigin);
-        return jsonWithCors({ status: 'pending' }, loginOrigin || requestOrigin);
+        if (Date.now() - (d.createdAt || 0) > QR_TTL * 1000) return jsonWithCors({ status: 'expired' }, allowedCorsOrigin(loginOrigin || requestOrigin));
+        return jsonWithCors({ status: 'pending' }, allowedCorsOrigin(loginOrigin || requestOrigin));
       }
       if (d.status === 'confirmed' && d.login) {
         await env.USER_PREFS.delete(QR_PREFIX + sid);
         const token = await signJwt({ login: d.login, iat: Date.now(), exp: Date.now() + 30 * 86400000 });
         const me = await buildPwdMe(env, d.login) || { login: d.login, name: d.login, display_name: d.login };
-        const r = jsonWithCors({ status: 'ok', user: me }, loginOrigin || requestOrigin);
+        const r = jsonWithCors({ status: 'ok', user: me }, allowedCorsOrigin(loginOrigin || requestOrigin));
         r.headers.append('set-cookie', qrLoginCookie(token));
         return r;
       }
-      return jsonWithCors({ status: 'expired' }, loginOrigin || requestOrigin);
+      return jsonWithCors({ status: 'expired' }, allowedCorsOrigin(loginOrigin || requestOrigin));
     }
 
     if (url.pathname === '/api/qr/confirm' && request.method === 'POST') {
-      const allowOrigin = loginOrigin || requestOrigin;
+      const allowOrigin = allowedCorsOrigin(loginOrigin || requestOrigin);
       const me = await qrMe(request, env);
       if (!me || !me.login) return jsonWithCors({ error: '请先登录小蓝页后再确认', needLogin: true }, allowOrigin, 401);
       let body;
@@ -782,7 +1333,7 @@ export default {
 
     if (url.pathname === '/api/me' && request.method === 'GET') {
       const me = await pwdMe(request, env);
-      if (me) return jsonWithCors(me, isContact ? CONTACT_ORIGIN : (requestOrigin || ''));
+      if (me) return jsonWithCors(me, isContact ? CONTACT_ORIGIN : allowedCorsOrigin(requestOrigin));
     }
 
     // ——— 认证 API（本 Worker 直接处理，KV 存储 + 会话校验） ———
@@ -904,6 +1455,74 @@ export default {
       }
     }
 
+    // ——— 用户管理（审核员/管理员可见，赋权仅管理员）———
+    // GET  /api/users/list -> 列出全部账号 + 权限/认证/UID 状态
+    // POST /api/users/role -> { login, action:'addReviewer'|'removeReviewer' } 仅管理员
+    if (url.pathname.startsWith('/api/users/')) {
+      // 兼容密码/JWT 会话与旧后端（GitHub）会话，两种登录都能进用户管理。
+      let me = await pwdMe(request, env);
+      if (!me) me = await imMe(request);
+      const login = me && (me.login || me.email) ? String(me.login || me.email) : '';
+      const isAdminUser = !!(me && me.isAdmin) || OWNER_LOGINS.has(login.toLowerCase());
+      if (url.pathname === '/api/users/list' && request.method === 'GET') {
+        if (!login || !(isAdminUser || (await isReviewerOf(env, login)))) {
+          const r = imJson({ ok: false, error: '无权限' }, 403); return r;
+        }
+        const reviewers = await verifyReviewers(env);
+        const out = [];
+        let cursor;
+        do {
+          const page = await env.USER_PREFS.list({ prefix: 'acct:', cursor, limit: 1000 });
+          for (const k of page.keys) {
+            // 主键是 UUID，映射键是 acct:email:*/acct:gh:*/acct:<uuid>
+            if (k.name.indexOf('acct:email:') === 0 || k.name.indexOf('acct:gh:') === 0) continue;
+            let a = null;
+            try { a = await env.USER_PREFS.get(k.name, 'json'); } catch (e) {}
+            if (!a || !a.login) continue;
+            const who = String(a.login);
+            const lower = who.toLowerCase();
+            const seq = Number((await env.USER_PREFS.get('uid:' + who, 'text')) || 0);
+            let prof = {};
+            try { prof = JSON.parse((await env.USER_PREFS.get('profile:' + who, 'text')) || '{}'); } catch (e) {}
+            const vst = await verifyStateOf(env, who);
+            const isOwner = OWNER_LOGINS.has(lower);
+            out.push({
+              login: who,
+              name: prof.name || a.display_name || who,
+              email: a.email || '',
+              uid: UID_OVERRIDES[lower] || (isOwner ? 'A' : 'U') + String(seq || 1).padStart(10, '0'),
+              isAdmin: isOwner,
+              isReviewer: isOwner || reviewers.indexOf(lower) !== -1,
+              verify: vst.status || '',
+              badge: vst.badge || null,
+              providers: [a.gh_login ? 'github' : '', a.email ? 'email' : ''].filter(Boolean),
+              created_at: a.created_at || 0
+            });
+          }
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+        out.sort(function (x, y) { return (y.created_at || 0) - (x.created_at || 0); });
+        return imJson({ ok: true, users: out, reviewers, isAdmin: isAdminUser });
+      }
+      if (url.pathname === '/api/users/role' && request.method === 'POST') {
+        if (!isAdminUser) { return imJson({ ok: false, error: '仅管理员可操作' }, 403); }
+        let body = {}; try { body = await request.json(); } catch (e) {}
+        const target = String(body.login || '').trim().toLowerCase();
+        const action = String(body.action || '');
+        if (!target || (action !== 'addReviewer' && action !== 'removeReviewer')) {
+          return imJson({ ok: false, error: '参数错误' }, 400);
+        }
+        if (OWNER_LOGINS.has(target)) return imJson({ ok: false, error: '站长权限不可修改' }, 400);
+        const list = await verifyReviewers(env);
+        const idx = list.indexOf(target);
+        if (action === 'addReviewer') { if (idx === -1) list.push(target); }
+        else { if (idx !== -1) list.splice(idx, 1); }
+        await env.USER_PREFS.put(VERIFY_REVIEWERS, JSON.stringify(list.slice(0, 60)));
+        return imJson({ ok: true, reviewers: list });
+      }
+      return imJson({ ok: false, error: 'not_found' }, 404);
+    }
+
     if (url.pathname === '/api/logout') {
       // 清除全部登录态 cookie。无论 GET/POST、是否携带会话，都必须下发 Max-Age=0
       // 删除指令：xl_pwd_session/xl_sid（服务端会话）+ gh_user/gh_uid/gh_token（客户端
@@ -921,21 +1540,34 @@ export default {
         const upstream = await fetch(new Request(new URL(url.pathname + url.search, BACKEND), request), { redirect: 'manual' });
         const sc = upstream.headers.get('set-cookie');
         if (upstream.status < 400 && sc) {
-          const resp0 = jsonWithCors({ ok: true }, isContact ? CONTACT_ORIGIN : (requestOrigin || ''));
+          const resp0 = jsonWithCors({ ok: true }, isContact ? CONTACT_ORIGIN : allowedCorsOrigin(requestOrigin));
           resp0.headers.append('set-cookie', sc);
           return clearLogoutCookies(resp0);
         }
       } catch (e) {}
-      return clearLogoutCookies(jsonWithCors({ ok: true }, isContact ? CONTACT_ORIGIN : (requestOrigin || '')));
+      return clearLogoutCookies(jsonWithCors({ ok: true }, isContact ? CONTACT_ORIGIN : allowedCorsOrigin(requestOrigin)));
     }
 
     if (isContact && request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
       return new Response(null, { status: 204, headers: corsHeaders(CONTACT_ORIGIN) });
     }
 
+    // 新用户引导 /new：本 Worker 直接处理（USER_PREFS KV + Cookie 校验），不走旧后端代理。
+    if (url.pathname.startsWith('/api/onboarding/')) {
+      const allowOrigin = isContact ? CONTACT_ORIGIN : allowedCorsOrigin(requestOrigin || url.origin);
+      const headers = corsHeaders(allowOrigin);
+      const rawSite = (url.searchParams.get('site') || 'xiaolan').toLowerCase();
+      const site = ONBOARD_SITES.has(rawSite) ? rawSite : 'xiaolan';
+      const me = (await pwdMe(request, env)) || (await imMe(request));
+      const login = String((me && me.login) || '').toLowerCase();
+      const r = await handleOnboarding(request, env, url, login, site);
+      for (const [k, v] of Object.entries(headers)) r.headers.set(k, v);
+      return r;
+    }
+
     // 站内私信 API：由本 Worker 直接处理（KV 存储 + Cookie 校验），不走旧后端代理。
     if (url.pathname.startsWith('/api/im/')) {
-      const allowOrigin = isContact ? CONTACT_ORIGIN : (requestOrigin || url.origin);
+      const allowOrigin = isContact ? CONTACT_ORIGIN : allowedCorsOrigin(requestOrigin || url.origin);
       const headers = corsHeaders(allowOrigin);
       const me = await imMe(request);
       if (!me) {
@@ -947,6 +1579,8 @@ export default {
       for (const [k, v] of Object.entries(headers)) r.headers.set(k, v);
       return r;
     }
+
+    // 账号状态已在 handleFetch 前段原生处理（handleAccountStatus）；旧后端会话不认新 JWT 故不再转发。
 
     if (!proxy) {
       return env.ASSETS.fetch(request);
@@ -1014,6 +1648,31 @@ export default {
 
     if (isContact) {
       for (const [k, v] of Object.entries(corsHeaders(CONTACT_ORIGIN))) outHeaders.set(k, v);
+    } else if (loginOrigin && CORS_ALLOW.indexOf(loginOrigin) !== -1) {
+      // 跨站登录来源（书栈/音乐/茶馆/片屿/jerrynews）经代理转发的 API
+      // （如 email/send、email/verify）必须回带 CORS，否则前端 fetch 被拦。
+      for (const [k, v] of Object.entries(corsHeaders(loginOrigin))) outHeaders.set(k, v);
+    }
+
+    // 产品版本展示层覆盖：旧后端未同步最新版本，按已发布信息覆盖响应。
+    if (url.pathname === '/api/product-meta' && res.ok && request.method === 'GET') {
+      try {
+        const j = await res.json();
+        const id = String((j.product && j.product.id) || url.searchParams.get('id') || '').toLowerCase();
+        const ov = PRODUCT_OVERRIDES[id];
+        if (ov && j.product) {
+          j.product.version = ov.version;
+          j.product.downloadUrl = ov.downloadUrl;
+          const hist = Array.isArray(j.product.history) ? j.product.history : [];
+          if (!hist.some(function (h) { return h && h.version === ov.history.version; })) {
+            hist.unshift(ov.history);
+          }
+          j.product.history = hist;
+          return new Response(JSON.stringify(j), { status: res.status, headers: outHeaders });
+        }
+      } catch (e) {
+        // 非 JSON：原样返回，不影响产品页。
+      }
     }
 
     // GitHub 会话走旧后端 /api/me：同样要把改名与统一 UID 应用到展示层，
@@ -1044,7 +1703,15 @@ export default {
     // UID prefix semantics: A=Admin, U=User, V=Viewer.
     // 展示层统一 Jerry 的两个邮箱账号 UID；旧后端与 KV 的原始序号保持不变。
     if (url.pathname === '/api/profile' && res.ok) {
-      const target = (url.searchParams.get('user') || '').toLowerCase();
+      let target = (url.searchParams.get('user') || '').toLowerCase();
+      // 自己的主页走无参 /api/profile（前端不传 user），此时按当前会话 login 覆盖，
+      // 否则会漏掉本人视角，仍显示后端原始 U0000000004。身份只认服务端会话。
+      if (!target) {
+        try {
+          const me = (await pwdMe(request, env)) || (await imMe(request));
+          if (me && me.login) target = String(me.login).toLowerCase();
+        } catch (e) {}
+      }
       const uidOverride = UID_OVERRIDES[target];
       try {
         const orig = await res.json();
@@ -1065,5 +1732,18 @@ export default {
       statusText: res.statusText,
       headers: outHeaders
     });
+}
+
+export default {
+  async fetch(request, env) {
+    let url;
+    try { url = new URL(request.url); } catch (e) { return applySecurityHeaders(new Response('Bad Request', { status: 400 })); }
+    if (isFirewallBlocked(url.pathname)) {
+      return applySecurityHeaders(new Response('Not Found', {
+        status: 404,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+      }));
+    }
+    return applySecurityHeaders(await handleFetch(request, env));
   }
 };

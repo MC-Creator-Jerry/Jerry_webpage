@@ -75,8 +75,8 @@ function imJson(obj, status) {
 }
 // 身份只认后端 Cookie：把浏览器带来的 Cookie 转发给旧 /api/me 校验，
 // 绝不接受前端传来的 login（防止冒充他人）。
-async function imMe(request) {
-  const cookie = request.headers.get('Cookie') || '';
+async function imMe(request, env) {
+  const cookie = await authoritativeLegacyCookie(request, env);
   if (!cookie) return null;
   try {
     const res = await fetch(BACKEND + '/api/me', {
@@ -736,24 +736,63 @@ function pwdCookie(request) {
 //   · /api/me 由上方 pwdMe 分支提前返回，不会走到这里，零副作用。
 // 实测补充：一批业务 API（usersettings/notif/prefs/bg/ufollow…）不认 xl_sid，只认 gh_user，
 // 故双重注入 gh_user + xl_sid，覆盖旧后端两种鉴权口径。gh_user 由服务端 JWT 校验后代签，安全。
-async function bridgeLegacySession(request, env, headers) {
-  const token = pwdCookie(request);
-  if (!token) return;
-  const d = await verifyJwt(token, env);
-  if (!d || !d.login || d.extProfile) return;     // OAuth 无本地 acct，跳过
-  const acct = await findAccount(env, d.login);
-  if (!acct || !acct.id) return;
-  const login = String(acct.login || acct.email || d.login);
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('xlbridge:' + login.toLowerCase()));
-  const sid = bytesToHex(new Uint8Array(digest));
-  try {
-    await env.USER_PREFS.put('sess:' + sid, acct.id, { expirationTtl: 30 * 86400 });
-  } catch (e) {}
-  // 去掉原有 gh_user/xl_sid（若有）再注入服务端权威凭证，避免旧值冲突。
-  const cookie = (request.headers.get('Cookie') || '')
+// 2026-12-26 安全收口：旧后端只认裸 gh_user cookie，若直接透传浏览器 Cookie，
+// 任何人发 Cookie: gh_user=MC-Creator-Jerry 即可冒充站主。这里统一做「服务端权威化」：
+// 先无条件剥离客户端自带的 gh_user / xl_sid，再只按两种可验证凭据重新签发：
+//   1) 有效新 JWT（xl_pwd_session）→ 查 KV acct 后确定性注入 gh_user + xl_sid；
+//   2) 旧后端 GitHub OAuth 会话（xl_sid）→ 必须命中 KV sess:<sid> → acct:<id> 反查真实 login。
+// 其余情况一律不带身份头，旧后端按未登录 401 处理。
+async function authoritativeLegacyCookie(request, env) {
+  const raw = request.headers.get('Cookie') || '';
+  const cleaned = raw
     .replace(/(?:^|;\s*)gh_user=[^;]*/g, '')
-    .replace(/(?:^|;\s*)xl_sid=[^;]*/g, '');
-  headers.set('Cookie', cookie + '; gh_user=' + encodeURIComponent(login) + '; xl_sid=' + sid);
+    .replace(/(?:^|;\s*)xl_sid=[^;]*/g, '')
+    .replace(/^\s*;\s*/, '').replace(/;\s*;\s*/g, '; ').replace(/;\s*$/, '');
+  const join = function (extra) { return cleaned ? cleaned + '; ' + extra : extra; };
+
+  const token = pwdCookie(request);
+  if (token) {
+    const d = await verifyJwt(token, env);
+    if (d && d.login && !d.extProfile) {
+      const acct = await findAccount(env, d.login);
+      if (acct && acct.id) {
+        const login = String(acct.login || acct.email || d.login);
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('xlbridge:' + login.toLowerCase()));
+        const sid = bytesToHex(new Uint8Array(digest));
+        try { await env.USER_PREFS.put('sess:' + sid, acct.id, { expirationTtl: 30 * 86400 }); } catch (e) {}
+        return join('gh_user=' + encodeURIComponent(login) + '; xl_sid=' + sid);
+      }
+    }
+  }
+
+  const m = raw.match(/(?:^|;\s*)xl_sid=([^;]+)/);
+  if (m) {
+    const sid = decodeURIComponent(m[1]);
+    const acctId = await env.USER_PREFS.get('sess:' + sid, 'text');
+    if (acctId) {
+      const acct = await env.USER_PREFS.get('acct:' + acctId, 'json');
+      const login = acct && (acct.login || acct.email);
+      if (login) return join('gh_user=' + encodeURIComponent(login) + '; xl_sid=' + sid);
+    }
+  }
+  return cleaned;
+}
+// 通用 KV 滑窗计数限流（旧后端源码不可见，在代理入口统一兜底）。
+async function workerRateLimit(env, key, limit, windowSec) {
+  const k = 'wrlimit:' + key;
+  let d = {};
+  try { d = await env.USER_PREFS.get(k, 'json') || {}; } catch (e) {}
+  const now = Date.now();
+  if ((d.until || 0) > now) return { ok: false, retryAfter: Math.ceil((d.until - now) / 1000) };
+  const reset = d.reset || (now + windowSec * 1000);
+  const n = (now > reset) ? 1 : (Number(d.n) || 0) + 1;
+  if (n > limit) {
+    const until = now + windowSec * 1000;
+    try { await env.USER_PREFS.put(k, JSON.stringify({ n: limit, until: until, reset: reset }), { expirationTtl: windowSec + 60 }); } catch (e) {}
+    return { ok: false, retryAfter: windowSec };
+  }
+  try { await env.USER_PREFS.put(k, JSON.stringify({ n: n, until: 0, reset: reset }), { expirationTtl: windowSec + 60 }); } catch (e) {}
+  return { ok: true };
 }
 async function pwdMe(request, env) {
   const token = pwdCookie(request);
@@ -976,7 +1015,8 @@ async function qrMe(request, env) {
   if (me) return me;
   // 兼容旧后端会话（GitHub 登录用户）：转发 Cookie 校验
   try {
-    const res = await fetch(BACKEND + '/api/me', { headers: { 'Cookie': request.headers.get('Cookie') || '' }, redirect: 'manual' });
+    const cookie = await authoritativeLegacyCookie(request, env);
+    const res = await fetch(BACKEND + '/api/me', { headers: cookie ? { 'Cookie': cookie } : {}, redirect: 'manual' });
     if (res.ok) { const d = await res.json(); if (d && d.login) return d; }
   } catch (e) {}
   return null;
@@ -1735,7 +1775,7 @@ async function handleFetch(request, env) {
     if (url.pathname.startsWith('/api/users/')) {
       // 兼容密码/JWT 会话与旧后端（GitHub）会话，两种登录都能进用户管理。
       let me = await pwdMe(request, env);
-      if (!me) me = await imMe(request);
+      if (!me) me = await imMe(request, env);
       const login = me && (me.login || me.email) ? String(me.login || me.email) : '';
       const isAdminUser = !!(me && me.isAdmin) || OWNER_LOGINS.has(login.toLowerCase());
       if (url.pathname === '/api/users/list' && request.method === 'GET') {
@@ -1832,7 +1872,7 @@ async function handleFetch(request, env) {
       const headers = corsHeaders(allowOrigin);
       const rawSite = (url.searchParams.get('site') || 'xiaolan').toLowerCase();
       const site = ONBOARD_SITES.has(rawSite) ? rawSite : 'xiaolan';
-      const me = (await pwdMe(request, env)) || (await imMe(request));
+      const me = (await pwdMe(request, env)) || (await imMe(request, env));
       const login = String((me && me.login) || '').toLowerCase();
       const r = await handleOnboarding(request, env, url, login, site);
       for (const [k, v] of Object.entries(headers)) r.headers.set(k, v);
@@ -1843,7 +1883,7 @@ async function handleFetch(request, env) {
     if (url.pathname.startsWith('/api/im/')) {
       const allowOrigin = isContact ? CONTACT_ORIGIN : allowedCorsOrigin(requestOrigin || url.origin);
       const headers = corsHeaders(allowOrigin);
-      const me = await imMe(request);
+      const me = await imMe(request, env);
       if (!me) {
         const r = imJson({ ok: false, error: '请先登录' }, 401);
         for (const [k, v] of Object.entries(headers)) r.headers.set(k, v);
@@ -1860,12 +1900,38 @@ async function handleFetch(request, env) {
       return env.ASSETS.fetch(request);
     }
 
+    // 邮箱验证码防爆破 / 防轰炸（旧后端源码不可见，在代理入口统一兜底）。
+    if (request.method === 'POST' && (url.pathname === '/api/email/send' || url.pathname === '/api/email/verify')) {
+      const ip = String(request.headers.get('CF-Connecting-IP') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'unknown').trim();
+      let em = '';
+      try { const b = await request.clone().json(); em = String(b.email || '').trim().toLowerCase().slice(0, 120); } catch (e) {}
+      const isSend = url.pathname === '/api/email/send';
+      const rl = await workerRateLimit(env, (isSend ? 'send' : 'verify') + ':' + ip + ':' + em, isSend ? 1 : 8, isSend ? 60 : 900);
+      const allow = isContact ? CONTACT_ORIGIN : loginOrigin;
+      if (!rl.ok) {
+        const r = jsonWithCors({ error: '操作过于频繁，请 ' + rl.retryAfter + ' 秒后再试' }, allow, 429);
+        for (const [k, v] of Object.entries(corsHeaders(allow || CONTACT_ORIGIN))) r.headers.set(k, v);
+        return r;
+      }
+      if (isSend && em) {
+        const rl2 = await workerRateLimit(env, 'sendTo:' + em, 5, 3600);
+        if (!rl2.ok) {
+          const r = jsonWithCors({ error: '该邮箱发送过于频繁，请 ' + rl2.retryAfter + ' 秒后再试' }, allow, 429);
+          for (const [k, v] of Object.entries(corsHeaders(allow || CONTACT_ORIGIN))) r.headers.set(k, v);
+          return r;
+        }
+      }
+    }
+
     const target = new URL(url.pathname + url.search, BACKEND);
     const headers = new Headers(request.headers);
     headers.set('X-Forwarded-Host', url.host);
     headers.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
-    // 新 JWT 用户桥接为旧后端会话，修复一批代理写 API 的 401/静默失效。
-    try { await bridgeLegacySession(request, env, headers); } catch (e) {}
+    // 剥离客户端自带的旧后端身份 Cookie，只放行服务端可验证的权威身份。
+    try {
+      const safeCookie = await authoritativeLegacyCookie(request, env);
+      if (safeCookie) headers.set('Cookie', safeCookie); else headers.delete('Cookie');
+    } catch (e) {}
 
     const init = { method: request.method, headers, redirect: 'manual' };
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -1984,7 +2050,7 @@ async function handleFetch(request, env) {
       // 否则会漏掉本人视角，仍显示后端原始 U0000000004。身份只认服务端会话。
       if (!target) {
         try {
-          const me = (await pwdMe(request, env)) || (await imMe(request));
+          const me = (await pwdMe(request, env)) || (await imMe(request, env));
           if (me && me.login) target = String(me.login).toLowerCase();
         } catch (e) {}
       }

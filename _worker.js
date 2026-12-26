@@ -1,3 +1,4 @@
+import { connect } from 'cloudflare:sockets';
 // Keep the existing Pages Functions API alive after a static-only rebuild.
 // API requests are proxied to the last known-good immutable deployment.
 const BACKEND = 'https://79137f8d.mc-creator-jerry-webpage.pages.dev';
@@ -513,8 +514,14 @@ function corsHeaders(origin) {
 }
 
 // ——— 密码登录（沿用 KV 中已有 pwd_hash，签发本 Worker 自有的登录态）———
+// 签名密钥只从 Cloudflare Pages Secrets 读取，绝不写入源码或公开仓库。
+// 缺失或过短时直接拒绝签发，绝不回退到硬编码/默认密钥。
 const PWD_COOKIE = 'xl_pwd_session';
-const PWD_SECRET = 'jerry-pwd-login-20261204-b7e9c1f4a6d28305e7ab02c9d6f1843a';
+function requireSecret(env, key) {
+  const v = env && env[key];
+  if (typeof v !== 'string' || v.length < 32) throw new Error('Missing secret: ' + key);
+  return v;
+}
 
 // ——— OAuth2/OIDC（Google + Microsoft）凭据从 env 读，未配则降级 ———
 const OAUTH_DEF = {
@@ -597,26 +604,43 @@ function hexToBytes(hex) {
 function bytesToHex(bytes) {
   return Array.from(new Uint8Array(bytes)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-async function signJwt(payload) {
+async function signJwt(payload, env) {
   const enc = new TextEncoder();
   const head = b64url(enc.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
   const body = b64url(enc.encode(JSON.stringify(payload)));
-  const key = await crypto.subtle.importKey('raw', enc.encode(PWD_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await crypto.subtle.importKey('raw', enc.encode(requireSecret(env, 'PWD_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, enc.encode(head + '.' + body));
   return head + '.' + body + '.' + b64url(new Uint8Array(sig));
 }
-async function verifyJwt(token) {
+async function verifyJwt(token, env) {
   try {
     const parts = String(token).split('.');
     if (parts.length !== 3) return null;
     const enc = new TextEncoder();
-    const key = await crypto.subtle.importKey('raw', enc.encode(PWD_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    const key = await crypto.subtle.importKey('raw', enc.encode(requireSecret(env, 'PWD_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
     const ok = await crypto.subtle.verify('HMAC', key, b64urlDecode(parts[2]), enc.encode(parts[0] + '.' + parts[1]));
     if (!ok) return null;
     const d = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
     if (!d.login || !d.exp || d.exp < Date.now()) return null;
     return d;
   } catch (e) { return null; }
+}
+function constantTimeEqHex(a, b) {
+  const x = String(a).toLowerCase(), y = String(b).toLowerCase();
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+const PWD_MIN_ITERATIONS = 600000;
+async function hashPassword(plain, iterations) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(plain)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: salt, iterations: iterations, hash: 'SHA-256' }, key, 256
+  );
+  return 'pbkdf2$' + bytesToHex(salt) + '$' + iterations + '$' + bytesToHex(new Uint8Array(bits));
 }
 async function verifyPassword(stored, plain) {
   try {
@@ -628,8 +652,27 @@ async function verifyPassword(stored, plain) {
       { name: 'PBKDF2', salt: hexToBytes(parts[1]), iterations: Number(parts[2]), hash: 'SHA-256' },
       key, 256
     );
-    return bytesToHex(bits) === parts[3].toLowerCase();
+    return constantTimeEqHex(bytesToHex(bits), parts[3]);
   } catch (e) { return false; }
+}
+// 登录成功后把旧低迭代数哈希透明升级到 PWD_MIN_ITERATIONS，用户无需改密码。
+async function maybeUpgradePwdHash(env, acct, plain) {
+  try {
+    const parts = String(acct && acct.pwd_hash || '').split('$');
+    if (parts.length !== 4 || Number(parts[2]) >= PWD_MIN_ITERATIONS) return;
+    const nh = await hashPassword(plain, PWD_MIN_ITERATIONS);
+    await env.USER_PREFS.put('acct:' + acct.id, JSON.stringify(Object.assign({}, acct, { pwd_hash: nh })));
+  } catch (e) {}
+}
+const LOGIN_FAIL_KEY = 'loginfail:';
+const LOGIN_FAIL_MAX = 8;
+const LOGIN_FAIL_WINDOW = 15 * 60 * 1000;
+async function loginFailState(env, request, login) {
+  const ip = String(request.headers.get('CF-Connecting-IP') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'unknown').trim();
+  const key = LOGIN_FAIL_KEY + ip + ':' + String(login || '').toLowerCase();
+  let d = {};
+  try { d = await env.USER_PREFS.get(key, 'json') || {}; } catch (e) {}
+  return { key: key, count: Number(d.n) || 0, until: Number(d.until) || 0 };
 }
 async function findAccount(env, login) {
   const needle = String(login || '').trim().toLowerCase();
@@ -679,10 +722,43 @@ function pwdCookie(request) {
   const m = raw.match(/(?:^|;\s*)xl_pwd_session=([^;]+)/);
   return m ? decodeURIComponent(m[1]) : '';
 }
+
+// ===== 旧后端会话桥接 =====
+// 背景：一批写 API（usersettings/notif/bg/upload/translate/email:*/password/group/
+// message/redeem/voucher/ufollow/follow/account:* 等）仍由本 Worker 代理到旧后端
+// 79137f8d。旧后端只认自己的 xl_sid(=sess:<sid>→acct id) 与 gh_user 会话，
+// 不认新登录方式签发的 xl_pwd_session JWT → 纯密码/扫码登录用户调这些 API 全 401/静默失效。
+// 这里在转发前，把持有效新 JWT 的请求映射成一个旧后端会话：
+//   · sid 用 SHA256('xlbridge:'+login) 确定性生成 → 同账号复用同一 sess 键，不产 KV 垃圾；
+//   · sess:<sid> 的值 = acct.id（与线上真实会话 sess:c5b2189d…=acct uuid 格式一致，已实测验证）；
+//   · 只在「带有效新 JWT」时桥接；已有 gh_user/xl_sid 会被覆盖为 JWT 权威 login；
+//   · OAuth 外部账号在 KV 无 acct，跳过（旧后端本就没有该账号，保持原状）；
+//   · /api/me 由上方 pwdMe 分支提前返回，不会走到这里，零副作用。
+// 实测补充：一批业务 API（usersettings/notif/prefs/bg/ufollow…）不认 xl_sid，只认 gh_user，
+// 故双重注入 gh_user + xl_sid，覆盖旧后端两种鉴权口径。gh_user 由服务端 JWT 校验后代签，安全。
+async function bridgeLegacySession(request, env, headers) {
+  const token = pwdCookie(request);
+  if (!token) return;
+  const d = await verifyJwt(token, env);
+  if (!d || !d.login || d.extProfile) return;     // OAuth 无本地 acct，跳过
+  const acct = await findAccount(env, d.login);
+  if (!acct || !acct.id) return;
+  const login = String(acct.login || acct.email || d.login);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('xlbridge:' + login.toLowerCase()));
+  const sid = bytesToHex(new Uint8Array(digest));
+  try {
+    await env.USER_PREFS.put('sess:' + sid, acct.id, { expirationTtl: 30 * 86400 });
+  } catch (e) {}
+  // 去掉原有 gh_user/xl_sid（若有）再注入服务端权威凭证，避免旧值冲突。
+  const cookie = (request.headers.get('Cookie') || '')
+    .replace(/(?:^|;\s*)gh_user=[^;]*/g, '')
+    .replace(/(?:^|;\s*)xl_sid=[^;]*/g, '');
+  headers.set('Cookie', cookie + '; gh_user=' + encodeURIComponent(login) + '; xl_sid=' + sid);
+}
 async function pwdMe(request, env) {
   const token = pwdCookie(request);
   if (!token) return null;
-  const d = await verifyJwt(token);
+  const d = await verifyJwt(token, env);
   if (!d) return null;
   // OAuth 用户：JWT 自带身份快照，不查 acct（KV 里没有外部账号）
   if (d.extProfile) {
@@ -951,6 +1027,188 @@ function applySecurityHeaders(res) {
   }
 }
 
+// ===== 邮件订阅 / 退订 / 手动群发（原生实现）=====
+// 名单存 USER_PREFS KV 的 subscribers（数组）；退订链接带 HMAC 签名，防冒名退订。
+// 发信走 cloudflare:sockets → smtp.163.com:465（implicit TLS），凭据取 Pages secrets。
+const SUBS_KEY = 'subscribers';
+const MAIL_SITE = 'https://mc-creator-jerry-webpage.pages.dev';
+
+async function unsubSig(email, env) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(requireSecret(env, 'UNSUB_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(String(email).trim().toLowerCase()));
+  return b64url(new Uint8Array(sig));
+}
+async function buildUnsubLink(email, env) {
+  return MAIL_SITE + '/api/subscribe?unsub=' + encodeURIComponent(email) + '&sig=' + encodeURIComponent(await unsubSig(email, env));
+}
+async function getSubs(env) {
+  const v = await env.USER_PREFS.get(SUBS_KEY, 'json');
+  return Array.isArray(v) ? v : [];
+}
+async function addSub(env, email) {
+  const list = await getSubs(env);
+  const e = String(email).trim().toLowerCase();
+  if (list.indexOf(e) !== -1) return { list, already: true };
+  list.push(e);
+  await env.USER_PREFS.put(SUBS_KEY, JSON.stringify(list));
+  return { list, already: false };
+}
+async function removeSub(env, email) {
+  const list = await getSubs(env);
+  const e = String(email).trim().toLowerCase();
+  const next = list.filter((x) => String(x).toLowerCase() !== e);
+  if (next.length !== list.length) await env.USER_PREFS.put(SUBS_KEY, JSON.stringify(next));
+  return next;
+}
+
+// SMTP 响应读取：读到以期望码开头的行即返回；超时抛错。
+async function smtpRead(reader, waitMs) {
+  const timer = new Promise((_, rej) => setTimeout(() => rej(new Error('smtp-timeout')), waitMs || 12000));
+  let buf = '';
+  while (true) {
+    const part = await Promise.race([reader.read(), timer]);
+    if (part.done) throw new Error('smtp-closed');
+    buf += new TextDecoder().decode(part.value || new Uint8Array());
+    const lines = buf.split(/\r?\n/);
+    // 多行响应中间行形如 "250-..."，最后一行形如 "250 ..."。取最后一条完整行判断码。
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^[1-5]\d\d[ -]/.test(line)) {
+        const isLast = /^[1-5]\d\d /.test(line);
+        if (isLast) return { code: Number(line.slice(0, 3)), text: buf.trim() };
+      }
+    }
+    if (buf.length > 65536) throw new Error('smtp-buf-overflow');
+  }
+}
+async function smtpCmd(socket, writer, reader, line, expectCode) {
+  await writer.write(new TextEncoder().encode(line + '\r\n'));
+  const r = await smtpRead(reader);
+  if (expectCode && r.code !== expectCode) throw new Error('smtp-code ' + r.code + ' for ' + line.slice(0, 20) + ': ' + r.text.slice(0, 120));
+  return r;
+}
+function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
+
+// 发一封邮件：逐封串行调用。返回 {ok:true} 或 {ok:false,error}。
+async function sendOneMail(env, to, subject, text) {
+  let socket;
+  try {
+    socket = connect({ hostname: 'smtp.163.com', port: 465 }, { secureTransport: 'on' });
+    const writer = socket.writable.getWriter();
+    const reader = socket.readable.getReader();
+    await smtpRead(reader);                              // 220 greeting
+    await smtpCmd(socket, writer, reader, 'EHLO mailbytes.local', 250);
+    const user = env.SMTP_USER || '';
+    const pass = env.SMTP_PASS || '';
+    await smtpCmd(socket, writer, reader, 'AUTH LOGIN', 334);
+    await smtpCmd(socket, writer, reader, b64(user), 334);
+    await smtpCmd(socket, writer, reader, b64(pass), 235);
+    const from = env.SMTP_FROM || user;
+    const fromName = env.SMTP_FROM_NAME || 'Jerry';
+    await smtpCmd(socket, writer, reader, 'MAIL FROM:<' + from + '>', 250);
+    await smtpCmd(socket, writer, reader, 'RCPT TO:<' + to + '>', 250);
+    await smtpCmd(socket, writer, reader, 'DATA', 354);
+    // 邮件头做 UTF-8 base64 编码，避免中文主题乱码；正文 quoted-printable 太复杂，直接 UTF-8。
+    const head =
+      'From: =?UTF-8?B?' + b64(fromName) + '?= <' + from + '>\r\n' +
+      'To: ' + to + '\r\n' +
+      'Subject: =?UTF-8?B?' + b64(subject) + '?=\r\n' +
+      'MIME-Version: 1.0\r\n' +
+      'Content-Type: text/plain; charset=UTF-8\r\n' +
+      'Content-Transfer-Encoding: 8bit\r\n' +
+      '\r\n';
+    let body = String(text || '').replace(/\r?\n/g, '\r\n');
+    // 点填充：正文里单独一行的 "." 要写成 ".."
+    body = body.replace(/(^|\r\n)\.(\r\n|$)/g, '$1..$2');
+    const msg = head + body + '\r\n.\r\n';
+    await writer.write(new TextEncoder().encode(msg));
+    const r = await smtpRead(reader);                    // 250 queued
+    if (r.code !== 250) throw new Error('smtp-send-code ' + r.code);
+    try { await smtpCmd(socket, writer, reader, 'QUIT', 221); } catch (e) {}
+    try { writer.close(); } catch (e) {}
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) };
+  } finally {
+    try { socket && socket.close(); } catch (e) {}
+  }
+}
+
+function mailPage(title, heading, msg) {
+  return new Response(
+    '<!doctype html><meta charset="utf-8"><title>' + title + '</title>' +
+    '<body style="font-family:system-ui,sans-serif;max-width:480px;margin:80px auto;padding:0 20px;text-align:center;color:#1c2733">' +
+    '<h2 style="color:#0078d4">' + heading + '</h2><p>' + msg + '</p>' +
+    '<p><a href="/" style="color:#0078d4">返回首页</a></p></body>',
+    { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }
+  );
+}
+
+async function handleMail(request, env, url, origin) {
+  const isSub = url.pathname.replace(/\/$/, '') === '/api/subscribe';
+  const params = url.searchParams;
+
+  // ——— 退订（GET /api/subscribe?unsub=&sig=）———
+  if (request.method === 'GET' && isSub) {
+    const email = params.get('unsub');
+    if (!email) return jsonWithCors({ error: 'missing_email' }, origin, 400);
+    const sig = params.get('sig') || '';
+    const expected = await unsubSig(email, env);
+    if (!sig || sig !== expected) {
+      return mailPage('链接无效', '链接无效', '退订链接缺失或签名不正确，请从邮件内的原始链接进入。');
+    }
+    await removeSub(env, email);
+    return mailPage('已取消订阅', '已取消订阅', '邮箱 ' + email + ' 已从订阅列表移除。');
+  }
+
+  // ——— 订阅（POST /api/subscribe 或 /api/mail-broadcast action=subscribe）———
+  if (request.method === 'POST') {
+    let body = {};
+    try { body = await request.json(); } catch (e) {}
+    const action = body.action || (isSub ? 'subscribe' : '');
+    const email = String(body.email || '').trim().toLowerCase();
+
+    if (action === 'subscribe') {
+      const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      if (!ok) return jsonWithCors({ error: 'bad_email' }, origin, 400);
+      const r = await addSub(env, email);
+      return jsonWithCors({ ok: true, already: r.already, count: r.list.length }, origin, 200);
+    }
+
+    // ——— 群发/list：仅 Admin ———
+    const me = await pwdMe(request, env);
+    if (!me || !me.isAdmin) return jsonWithCors({ error: 'forbidden' }, origin, 403);
+
+    if (action === 'list') {
+      const list = await getSubs(env);
+      return jsonWithCors({ ok: true, count: list.length }, origin, 200);
+    }
+
+    if (action === 'send') {
+      const subject = String(body.subject || '').trim();
+      const text = String(body.text || '').trim();
+      if (!subject || !text) return jsonWithCors({ error: 'missing_content' }, origin, 400);
+      const list = await getSubs(env);
+      if (!list.length) return jsonWithCors({ ok: true, sent: 0, failed: [] }, origin, 200);
+      const failed = [];
+      let sent = 0;
+      // 逐封串行，绝不并发 / BCC —— 避免暴露他人邮箱，也规避 Workers 并发与 163 频控。
+      for (const to of list) {
+        const link = await buildUnsubLink(to, env);
+        const bodyText = text + '\r\n\r\n———\r\n如不再接收此类邮件，请退订：' + link;
+        const r = await sendOneMail(env, to, subject, bodyText);
+        if (r.ok) sent++; else failed.push({ email: to, error: r.error });
+      }
+      return jsonWithCors({ ok: true, sent, failed }, origin, 200);
+    }
+
+    return jsonWithCors({ error: 'unknown_action' }, origin, 400);
+  }
+
+  return jsonWithCors({ error: 'method_not_allowed' }, origin, 405);
+}
+
 // ===== 新用户引导 /new：站内名字唯一 + 完成标记 =====
 // 身份只认服务端会话；site 只允许本站与联系站，代理层固定传值，不信前端任意指定。
 const ONBOARD_SITES = new Set(['xiaolan', 'contact']);
@@ -1121,6 +1379,13 @@ async function handleAccountStatus(request, env) {
 
 async function handleFetch(request, env) {
     const url = new URL(request.url);
+    // ——— 邮件订阅 / 退订 / 手动群发：本 Worker 原生处理，不再代理旧后端 ———
+    // 名单存 USER_PREFS KV 的 subscribers（数组）；退订链接带 HMAC 签名，杜绝替别人退订。
+    if (url.pathname === '/api/subscribe' || url.pathname === '/api/subscribe/' ||
+        url.pathname === '/api/mail-broadcast' || url.pathname === '/api/mail-broadcast/') {
+      var mo = request.headers.get('Origin') || '';
+      return applySecurityHeaders(await handleMail(request, env, url, mo));
+    }
     // Google Search Console HTML 验证文件：Pages 会把 /xxx.html 308 到无扩展名路径，
     // 这里直接原样返回，确保 Google 抓取精确 URL 时拿到 200。
     if ((request.method === 'GET' || request.method === 'HEAD') && /^\/google[a-z0-9]+\.html$/.test(url.pathname)) {
@@ -1248,7 +1513,7 @@ async function handleFetch(request, env) {
         const sep = rec.next.indexOf('?') >= 0 ? '&' : '?';
         return oauthRedirect(oauthSafeNext(rec.next) + sep + 'linked=' + encodeURIComponent(provider), [oauthClearStateCookie()]);
       }
-      const jwt = await signJwt({ login: login, extProfile: profile, iat: Date.now(), exp: Date.now() + 30 * 86400000 });
+      const jwt = await signJwt({ login: login, extProfile: profile, iat: Date.now(), exp: Date.now() + 30 * 86400000 }, env);
       const cookie = PWD_COOKIE + '=' + encodeURIComponent(jwt) + '; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=' + (30 * 86400);
       return oauthRedirect(oauthSafeNext(rec.next), [cookie, oauthClearStateCookie()]);
     }
@@ -1278,7 +1543,7 @@ async function handleFetch(request, env) {
       }
       if (d.status === 'confirmed' && d.login) {
         await env.USER_PREFS.delete(QR_PREFIX + sid);
-        const token = await signJwt({ login: d.login, iat: Date.now(), exp: Date.now() + 30 * 86400000 });
+        const token = await signJwt({ login: d.login, iat: Date.now(), exp: Date.now() + 30 * 86400000 }, env);
         const me = await buildPwdMe(env, d.login) || { login: d.login, name: d.login, display_name: d.login };
         const r = jsonWithCors({ status: 'ok', user: me }, allowedCorsOrigin(loginOrigin || requestOrigin));
         r.headers.append('set-cookie', qrLoginCookie(token));
@@ -1316,12 +1581,21 @@ async function handleFetch(request, env) {
       const login = String(body.login || body.email || '').trim();
       const password = String(body.password || '');
       if (!login || !password) return jsonWithCors({ error: '请输入账号和密码' }, loginOrigin, 400);
+      const fs = await loginFailState(env, request, login);
+      if (fs.until > Date.now()) {
+        return jsonWithCors({ error: '失败次数过多，请稍后再试' }, loginOrigin, 429);
+      }
       const acct = await findAccount(env, login);
       if (!acct || !acct.pwd_hash || !(await verifyPassword(acct.pwd_hash, password))) {
+        const n = fs.count + 1;
+        const until = n >= LOGIN_FAIL_MAX ? Date.now() + LOGIN_FAIL_WINDOW : 0;
+        try { await env.USER_PREFS.put(fs.key, JSON.stringify({ n: until ? 0 : n, until: until }), { expirationTtl: LOGIN_FAIL_WINDOW / 1000 + 60 }); } catch (e) {}
         return jsonWithCors({ error: '账号或密码错误' }, loginOrigin, 401);
       }
+      try { await env.USER_PREFS.delete(fs.key); } catch (e) {}
+      await maybeUpgradePwdHash(env, acct, password);
       const who = acct.login || acct.email;
-      const token = await signJwt({ login: who, iat: Date.now(), exp: Date.now() + 30 * 86400000 });
+      const token = await signJwt({ login: who, iat: Date.now(), exp: Date.now() + 30 * 86400000 }, env);
       // 固定 SameSite=None：jerrycontact 等跨站页面需要带凭证读取本域 /api/me。
       const cookie = PWD_COOKIE + '=' + encodeURIComponent(token) +
         '; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=' + (30 * 86400);
@@ -1590,6 +1864,8 @@ async function handleFetch(request, env) {
     const headers = new Headers(request.headers);
     headers.set('X-Forwarded-Host', url.host);
     headers.set('X-Forwarded-Proto', url.protocol.slice(0, -1));
+    // 新 JWT 用户桥接为旧后端会话，修复一批代理写 API 的 401/静默失效。
+    try { await bridgeLegacySession(request, env, headers); } catch (e) {}
 
     const init = { method: request.method, headers, redirect: 'manual' };
     if (request.method !== 'GET' && request.method !== 'HEAD') {

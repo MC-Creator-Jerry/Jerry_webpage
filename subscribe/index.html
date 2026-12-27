@@ -54,6 +54,9 @@
   <meta property="og:image" content="https://mc-creator-jerry-webpage.pages.dev/favicon.svg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="小蓝页 · Jerry 的主页" />
+<script src="../assets/xl-i18n-dict.js?v=20261216a"></script>
+<link rel="stylesheet" href="/assets/wb-brand.css?v=20261219a" />
+  <link rel="stylesheet" href="/terms-gate.css?v=20261226102500" />
 </head>
 <body>
   <header class="topbar">
@@ -69,11 +72,11 @@
 
   <main class="content">
     <h1 class="page-title">订阅 Jerry's webpage</h1>
-    <p class="sub">留下邮箱加入邮件订阅名单（后续邮件群发上线后自动通知）。</p>
+    <p class="sub">留下邮箱加入邮件订阅名单，有新内容时第一时间通知你。</p>
 
     <section class="card">
       <h2>邮件订阅</h2>
-      <p class="desc">留下邮箱加入订阅名单。我们目前尚无自动邮件发送能力，名单已安全保存在云端，待邮件服务接入后即可批量通知。</p>
+      <p class="desc">留下邮箱后，我们会向该邮箱发送一封确认邮件；点击邮件内的确认链接后才会加入订阅名单。名单安全保存在云端，只在有更新时发送邮件，不会向任何人公开你的邮箱。可随时通过邮件内的专属链接退订。</p>
       <div class="sub-form">
         <input class="sub-input" id="email" type="email" maxlength="120" placeholder="you@example.com" />
         <button class="sub-btn" id="subBtn" type="button">订阅</button>
@@ -84,7 +87,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="../auth.js?v=20261103a"></script>
+  <script src="../auth.js?v=20261226095800"></script>
   <script>
     (function () {
       var toastEl = document.getElementById('toast');
@@ -109,11 +112,18 @@
           .then(function (res) {
             subBtn.disabled = false;
             if (res.ok) {
-              emailEl.value = '';
-              toast(res.body && res.body.already ? '你已在订阅名单中 ' : '订阅成功 ');
-              subHint.textContent = '已加入订阅名单（共 ' + (res.body && res.body.count || 1) + ' 位订阅者）。可随时取消订阅。';
+              var b = res.body || {};
+              if (b.pending) {
+                toast('确认邮件已发送，请到邮箱点击确认链接');
+                subHint.textContent = '已向 ' + email + ' 发送确认邮件，24 小时内点击邮件内链接即完成订阅。若没收到请检查垃圾邮件。';
+              } else if (b.already) {
+                emailEl.value = '';
+                toast('你已在订阅名单中');
+                subHint.textContent = '已加入订阅名单（共 ' + (b.count || 1) + ' 位订阅者）。可随时取消订阅。';
+              }
             } else if (res.body && res.body.error === 'bad_email') { toast('邮箱格式有误', true); }
             else if (res.body && res.body.error === 'rate_limited') { toast('操作过于频繁，请稍后再试', true); }
+            else if (res.body && res.body.error === 'mail_failed') { toast('确认邮件发送失败，请稍后重试', true); }
             else { toast('订阅失败，请重试', true); }
           })
           .catch(function () { subBtn.disabled = false; toast('网络错误，请重试', true); });
@@ -125,10 +135,17 @@
       }).catch(function () {});
     })();
   </script>
-  <script src="../common.js?v=20261111a"></script>
+  <script src="../common.js?v=20261216a"></script>
   <script src="../scroll-keys.js?v=20261014b" defer></script>
 <script src="/assets/toast.js?v=20261030a" defer></script>
   <script src="../assets/ui-kit.js?v=20261109a" data-uikit="lazy,keys,skeleton,sw"></script>
+<footer class="site-footer">
+  <div class="wb-brand-strip">
+  <a href="https://phantalcon.pages.dev/" target="_blank" rel="noopener noreferrer" class="wb-brand-phantalcon-link" aria-label="访问 PHANTALCON 幻鹰重构总品牌站"><img src="/assets/brand-dev.jpg?v=20261212a" alt="PHANTALCON 幻鹰重构 WEB DEVELOPMENT 网络工作区" /></a>
+  <img src="/assets/brand-pivot.jpg?v=20261212a" alt="枢轴阵列 PIVOT ARRAY" />
+</div>
+</footer>
+  <script src="/terms-gate.js?v=20261226102500"></script>
 </body>
 </html>
 

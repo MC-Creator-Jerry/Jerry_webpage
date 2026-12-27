@@ -1082,6 +1082,25 @@ async function unsubSig(email, env) {
 async function buildUnsubLink(email, env) {
   return MAIL_SITE + '/api/subscribe?unsub=' + encodeURIComponent(email) + '&sig=' + encodeURIComponent(await unsubSig(email, env));
 }
+// 订阅确认链接：与退订签名域分隔（confirm: 前缀），避免两类链接互用。
+async function subConfirmSig(email, exp, env) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(requireSecret(env, 'UNSUB_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode('confirm:' + String(email).trim().toLowerCase() + ':' + exp));
+  return b64url(new Uint8Array(sig));
+}
+async function buildSubConfirmLink(email, env) {
+  const exp = Math.floor(Date.now() / 1000) + 24 * 3600;
+  return MAIL_SITE + '/api/subscribe?confirm=' + encodeURIComponent(email) + '&exp=' + exp +
+    '&sig=' + encodeURIComponent(await subConfirmSig(email, exp, env));
+}
+function sigEqual(a, b) {
+  const x = String(a || ''), y = String(b || '');
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
 async function getSubs(env) {
   const v = await env.USER_PREFS.get(SUBS_KEY, 'json');
   return Array.isArray(v) ? v : [];
@@ -1189,13 +1208,28 @@ async function handleMail(request, env, url, origin) {
   const isSub = url.pathname.replace(/\/$/, '') === '/api/subscribe';
   const params = url.searchParams;
 
+  // ——— 订阅确认（GET /api/subscribe?confirm=&exp=&sig=）———
+  if (request.method === 'GET' && isSub && params.has('confirm')) {
+    const email = String(params.get('confirm') || '').trim().toLowerCase();
+    const exp = Number(params.get('exp') || 0);
+    const sig = params.get('sig') || '';
+    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 120 &&
+      exp > Math.floor(Date.now() / 1000) && exp <= Math.floor(Date.now() / 1000) + 24 * 3600 + 60 &&
+      sigEqual(sig, await subConfirmSig(email, exp, env));
+    if (!valid) {
+      return mailPage('链接无效', '链接无效', '订阅确认链接无效或已过期（24 小时），请重新在订阅页提交。');
+    }
+    await addSub(env, email);
+    return mailPage('订阅成功', '订阅成功', '邮箱 ' + email + ' 已确认加入订阅名单。可随时通过邮件内的退订链接取消。');
+  }
+
   // ——— 退订（GET /api/subscribe?unsub=&sig=）———
   if (request.method === 'GET' && isSub) {
     const email = params.get('unsub');
     if (!email) return jsonWithCors({ error: 'missing_email' }, origin, 400);
     const sig = params.get('sig') || '';
     const expected = await unsubSig(email, env);
-    if (!sig || sig !== expected) {
+    if (!sigEqual(sig, expected)) {
       return mailPage('链接无效', '链接无效', '退订链接缺失或签名不正确，请从邮件内的原始链接进入。');
     }
     await removeSub(env, email);
@@ -1210,10 +1244,24 @@ async function handleMail(request, env, url, origin) {
     const email = String(body.email || '').trim().toLowerCase();
 
     if (action === 'subscribe') {
-      const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 120;
       if (!ok) return jsonWithCors({ error: 'bad_email' }, origin, 400);
-      const r = await addSub(env, email);
-      return jsonWithCors({ ok: true, already: r.already, count: r.list.length }, origin, 200);
+      const list = await getSubs(env);
+      if (list.indexOf(email) !== -1) {
+        return jsonWithCors({ ok: true, already: true, count: list.length }, origin, 200);
+      }
+      // 双重确认：只有邮箱主人点开确认链接才写入 subscribers，杜绝替他人订阅造成邮件轰炸。
+      const ip = String(request.headers.get('CF-Connecting-IP') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'unknown').trim();
+      const rl = await workerRateLimit(env, 'sub:' + ip + ':' + email, 3, 3600);
+      if (!rl.ok) return jsonWithCors({ error: 'rate_limited' }, origin, 429);
+      const rl2 = await workerRateLimit(env, 'subip:' + ip, 20, 3600);
+      if (!rl2.ok) return jsonWithCors({ error: 'rate_limited' }, origin, 429);
+      const link = await buildSubConfirmLink(email, env);
+      const r = await sendOneMail(env, email, "确认订阅 Jerry's webpage 更新",
+        '请点击下面的链接完成订阅确认（24 小时内有效）：\r\n' + link + '\r\n\r\n' +
+        '如果不是你本人提交的订阅请求，直接忽略这封邮件即可，不会把你加入名单。');
+      if (!r.ok) return jsonWithCors({ error: 'mail_failed' }, origin, 502);
+      return jsonWithCors({ ok: true, pending: true }, origin, 200);
     }
 
     // ——— 群发/list：仅 Admin ———

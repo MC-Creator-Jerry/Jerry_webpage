@@ -171,7 +171,7 @@ a{color:var(--pri2)}
 
   </div>
 
-  <div class="notice">这套工具只做只读诊断和配置生成：测延迟、多维评分、逐跳丢包、DNS 预热、生成 preconnect/缓存头配置。<b>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</b></div>
+  <div class="notice">这套工具只做只读诊断和配置生成：测延迟、多维评分、逐跳丢包、网关/TLS/DNS 链/吞吐/IPv6 体检、DNS 预热、生成 preconnect/缓存头配置。<b>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</b></div>
 
 </section>
 
@@ -188,6 +188,8 @@ a{color:var(--pri2)}
     <div class="feature"><h3>链路优化</h3><p>全站一键诊断（鹰角优先）：延迟、TCP 端口、DNS 优选、MTU 探测。只读探测，不碰对方服务器。</p></div>
 
     <div class="feature"><h3>网站加速</h3><p>扫描本机已安装软件，识别官方联网域名批量诊断；生成 preconnect、缓存头、懒加载配置片段。</p></div>
+
+    <div class="feature"><h3>网络体检（v1.9.0）</h3><p>网卡/无线信号、网关基线（区分本机 Wi-Fi 问题还是外网问题）、网卡实时吞吐、IPv6、HTTPS 握手分段耗时与证书、DNS 解析链对照，全部只读。</p></div>
 
     <div class="feature"><h3>自动更新</h3><p>检查 GitHub Releases，有新版本一键更新。只换程序文件，config 和日志不动，并自动重建桌面快捷方式。</p></div>
 
@@ -210,6 +212,8 @@ a{color:var(--pri2)}
     <li>默认打开「链路优化」页，点「全站诊断（鹰角优先）」即可看到各站连通延迟</li>
 
     <li>网站加速页点「扫描已装软件」识别本机软件的联网端点并诊断</li>
+
+    <li>网络体检页：网络概览 / 无线信息 / 网关体检 / 网卡吞吐 / IPv6 / TLS 握手 / DNS 解析链，一键只读体检</li>
 
   </ol>
 

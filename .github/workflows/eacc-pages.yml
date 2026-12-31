@@ -36,6 +36,11 @@ jobs:
           }
           fetch_asset e-acc.zip 10000
           fetch_asset e-acc-setup.exe 1000000
+          # ARM64 / macOS 为未测试平台构建，缺失时不阻断主站部署
+          fetch_asset_opt() { fetch_asset "$1" "$2" || true; }
+          fetch_asset_opt e-acc-arm64.zip 10000
+          fetch_asset_opt e-acc-setup-arm64.exe 1000000
+          fetch_asset_opt e-acc-mac.zip 1000000
       - name: Create Pages project if missing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>e-acc · 授权网络工具箱</title>
-<meta name="description" content="e-acc 本地 Windows 网络工具箱：鹰角全站只读链路诊断、DNS 优选、网站性能加速配置生成。不代理、不绕墙。">
+<meta name="description" content="e-acc 本地网络工具箱：全站只读链路诊断（鹰角优先）、DNS 优选、多维评分与智能选点。不代理、不绕墙。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#0f172a;--card:#1e293b;--card2:#334155;--fg:#e2e8f0;--sub:#94a3b8;--pri:#3b82f6;--pri2:#60a5fa;--ok:#10b981;--warn:#f59e0b;--border:#334155}
@@ -39,6 +39,11 @@ td,th{padding:9px 12px;border-bottom:1px solid var(--border);text-align:left}
 th{color:var(--sub);font-weight:600}
 code{background:#0b1220;padding:2px 6px;border-radius:5px;color:var(--pri2);font-size:12px}
 .notice{background:#1c1917;border:1px solid #78350f;border-radius:12px;padding:16px;color:#fcd34d;font-size:13px;margin-top:16px}
+.warn{background:#3b2308;border:1px solid #f59e0b;border-radius:12px;padding:16px;color:#fde68a;font-size:13px;margin-top:16px}
+.warn .btn.ghost{background:#5a3a12;color:#fef3c7;border:1px solid #b45309;font-size:13px;padding:10px 16px}
+.warn .btn.ghost:hover{background:#7c4a15}
+.brand-link{color:var(--pri2);font-weight:700;text-decoration:none}
+.brand-link:hover{text-decoration:underline}
 .steps{counter-reset:s;list-style:none}
 .steps li{counter-increment:s;padding:10px 0 10px 44px;position:relative;color:var(--sub);font-size:14px}
 .steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;background:var(--pri);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px}
@@ -49,7 +54,7 @@ a{color:var(--pri2)}
 <body>
 <div class="wrap">
 <header>
-  <img class="logo" src="favicon.svg" alt="e-acc">
+  <a href="https://phantalcon.pages.dev/" target="_blank" rel="noopener noreferrer" aria-label="访问 PHANTALCON 幻鹰重构总品牌站"><img class="logo" src="favicon.svg" alt="e-acc"></a>
   <h1>e-<span>acc</span></h1>
   <p class="tagline">授权网络工具箱 · 只读链路诊断 · 本地运行</p>
   <div class="badges">
@@ -64,20 +69,29 @@ a{color:var(--pri2)}
   <h2><span class="dot"></span>下载</h2>
   <p class="version" id="verText">正在读取 GitHub 最新版本…</p>
   <div class="download-row" style="margin-top:16px">
-    <a class="btn" id="dlSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe">⬇ 下载安装包 (exe)</a>
-    <a class="btn ghost" id="dlMain" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip">下载 zip 压缩包</a>
+    <a class="btn" id="dlSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe">⬇ 安装包 · Win64（推荐）</a>
+    <a class="btn ghost" id="dlMain" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip">zip · Win64</a>
     <a class="btn ghost" id="dlSetupMirror" href="/e-acc-setup.exe">安装包备用镜像</a>
     <a class="btn ghost" id="dlMirror" href="/e-acc.zip">zip 备用镜像</a>
   </div>
   <p class="meta">推荐安装包：双击 <code>e-acc-setup.exe</code> 自动解压到 <code>%LOCALAPPDATA%\e-acc</code>，创建桌面和开始菜单快捷方式，全程无终端窗口；升级时保留 <code>config/settings.json</code>。zip 仅供手动部署。GitHub 打不开时用备用镜像。</p>
-  <div class="notice">这套工具只做只读诊断和配置生成：测延迟、优选 DNS、生成 preconnect/缓存头配置。<b>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</b></div>
+  <div class="warn" role="alert">
+    <b>⚠ 平台警告：开发者仅使用 Win64 平台验证。</b><br>
+    下列 ARM64 与 macOS 构建<b>均未经实测</b>，仅提供构建产物供预览与试用；如遇兼容问题请到 GitHub Issues 反馈。
+    <div class="download-row" style="margin-top:12px;margin-bottom:0">
+      <a class="btn ghost" id="dlArmSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup-arm64.exe">Windows ARM64 安装包（未测试）</a>
+      <a class="btn ghost" id="dlArmZip" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-arm64.zip">Windows ARM64 zip（未测试）</a>
+      <a class="btn ghost" id="dlMac" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-mac.zip">macOS 原生版 .app（未测试）</a>
+    </div>
+  </div>
+  <div class="notice">这套工具只做只读诊断和配置生成：测延迟、多维评分、逐跳丢包、DNS 预热、生成 preconnect/缓存头配置。<b>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</b></div>
 </section>
 
 <section class="card">
   <h2><span class="dot"></span>能做什么</h2>
   <div class="grid">
     <div class="feature"><h3>内网连接</h3><p>官方 WireGuard，导入配置、连接/断开、状态查询。必须在配置里标记授权才允许连接，操作写审计日志。</p></div>
-    <div class="feature"><h3>链路优化</h3><p>鹰角全站一键诊断：延迟、TCP 端口、DNS 优选、MTU 探测。只读探测，不碰对方服务器。</p></div>
+    <div class="feature"><h3>链路优化</h3><p>全站一键诊断（鹰角优先）：延迟、TCP 端口、DNS 优选、MTU 探测。只读探测，不碰对方服务器。</p></div>
     <div class="feature"><h3>网站加速</h3><p>扫描本机已安装软件，识别官方联网域名批量诊断；生成 preconnect、缓存头、懒加载配置片段。</p></div>
     <div class="feature"><h3>自动更新</h3><p>检查 GitHub Releases，有新版本一键更新。只换程序文件，config 和日志不动，并自动重建桌面快捷方式。</p></div>
   </div>
@@ -88,7 +102,7 @@ a{color:var(--pri2)}
   <ol class="steps">
     <li>下载 <code>e-acc.zip</code> 并解压到任意目录</li>
     <li>从桌面 awa 目录双击 e-acc 快捷方式（无终端窗口，重复双击不会开第二个）</li>
-    <li>默认打开「链路优化」页，点「鹰角全站诊断」即可看到各站连通延迟</li>
+    <li>默认打开「链路优化」页，点「全站诊断（鹰角优先）」即可看到各站连通延迟</li>
     <li>网站加速页点「扫描已装软件」识别本机软件的联网端点并诊断</li>
   </ol>
 </section>
@@ -109,7 +123,7 @@ a{color:var(--pri2)}
 </section>
 
 <footer>
-  e-acc · <a href="https://github.com/MC-Creator-Jerry/e-acc" target="_blank" rel="noopener">GitHub 仓库</a> · 本地运行，不上传任何诊断数据<br>
+  <a href="https://phantalcon.pages.dev/" target="_blank" rel="noopener noreferrer" class="brand-link">PHANTALCON 幻鹰重构</a> · e-acc · <a href="https://github.com/MC-Creator-Jerry/e-acc" target="_blank" rel="noopener">GitHub 仓库</a> · 本地运行，不上传任何诊断数据<br>
   © 2026 Jerry
 </footer>
 </div>
@@ -118,27 +132,29 @@ a{color:var(--pri2)}
   var verText = document.getElementById('verText');
   var dlMain = document.getElementById('dlMain');
   var dlSetup = document.getElementById('dlSetup');
+  var dlArmSetup = document.getElementById('dlArmSetup');
+  var dlArmZip = document.getElementById('dlArmZip');
+  var dlMac = document.getElementById('dlMac');
   var API = 'https://api.github.com/repos/MC-Creator-Jerry/e-acc/releases/latest';
-  var FALLBACK_ZIP = 'https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip';
-  var FALLBACK_SETUP = 'https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe';
-  function show(tag, zipUrl, setupUrl, source){
+  var BASE = 'https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/';
+  function assetUrl(assets, name){ var a = assets.filter(function(x){ return x.name === name; })[0]; return a ? a.browser_download_url : (BASE + name); }
+  function show(tag, assets, source){
     verText.textContent = '最新版本 ' + tag + ' · 来自 ' + source;
-    dlMain.href = zipUrl || FALLBACK_ZIP;
-    dlSetup.href = setupUrl || FALLBACK_SETUP;
+    dlMain.href = assetUrl(assets, 'e-acc.zip');
+    dlSetup.href = assetUrl(assets, 'e-acc-setup.exe');
+    dlArmSetup.href = assetUrl(assets, 'e-acc-setup-arm64.exe');
+    dlArmZip.href = assetUrl(assets, 'e-acc-arm64.zip');
+    dlMac.href = assetUrl(assets, 'e-acc-mac.zip');
   }
   fetch(API, {cache:'no-store'})
     .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(function(d){
-      var tag = d.tag_name || '';
-      var assets = d.assets || [];
-      var zipAsset = assets.filter(function(a){ return a.name === 'e-acc.zip'; })[0];
-      var setupAsset = assets.filter(function(a){ return a.name === 'e-acc-setup.exe'; })[0];
-      show(tag, zipAsset && zipAsset.browser_download_url, setupAsset && setupAsset.browser_download_url, 'GitHub Releases');
+      show(d.tag_name || '', d.assets || [], 'GitHub Releases');
     })
     .catch(function(){
       fetch('/version.json', {cache:'no-store'})
         .then(function(r){ return r.json(); })
-        .then(function(v){ show('v'+v.version, null, null, '本地清单（离线）'); })
+        .then(function(v){ show('v'+v.version, [], '本地清单（离线）'); })
         .catch(function(){ verText.textContent = '版本信息暂不可用 · 下载始终为最新版'; });
     });
 })();

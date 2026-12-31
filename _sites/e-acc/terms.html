@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>e-acc · 用户协议</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--card2:#334155;--fg:#e2e8f0;--sub:#94a3b8;--pri:#3b82f6;--pri2:#60a5fa;--border:#334155}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--fg);line-height:1.7;min-height:100vh;padding:40px 20px;display:flex;justify-content:center;align-items:flex-start}
+.card{width:min(760px,100%);background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px 36px}
+.brand{font-weight:700;font-size:14px;color:var(--pri2);display:flex;align-items:center;gap:8px}.brand .dot{width:10px;height:10px;border-radius:3px;background:var(--pri)}
+h1{font-size:23px;margin:14px 0 6px}.sub{font-size:13px;color:var(--sub);margin-bottom:22px}.sub b{color:var(--pri2)}
+.terms{border-top:1px solid var(--border);padding-top:18px}.terms section{margin-bottom:18px}
+.terms h2{font-size:15px;color:var(--pri2);margin-bottom:6px}.terms p{font-size:13.5px;line-height:1.85}
+a{color:var(--pri2);text-decoration:none}a:hover{text-decoration:underline}.back{display:inline-block;margin-top:8px;font-size:13px}
+@media(max-width:520px){.card{padding:20px 18px}h1{font-size:19px}}
+</style>
+</head>
+<body>
+<main class="card">
+<div class="brand"><span class="dot"></span>e-acc · 授权网络工具箱</div>
+<h1>用户协议</h1>
+<p class="sub">协议版本 <b>EAcc20261226100857ReacceptTerms</b> · 最近更新 <b>2026-12-26</b> · 协议更新会在此页标注新版本与更新日期</p>
+<div class="terms">
+<section><h2>服务性质</h2><p>本站是 e-acc 授权网络工具箱的介绍与下载页，提供安装包、zip 压缩包及备用镜像下载，并链接开源仓库。工具本体在你的电脑本地运行，只做只读链路诊断与配置生成：测延迟、优选 DNS、TCP 端口与 MTU 探测、扫描本机已安装软件的联网域名并生成 preconnect 与缓存头配置片段。本站不做流量代理，不修改 hosts，不绕过学校或单位的网络访问限制，也没有账号体系、会员等级或用户内容发布功能。</p></section>
+<section><h2>软件使用与授权</h2><p>内网连接功能使用官方 WireGuard，必须在配置里标记授权才允许连接，操作会写入审计日志。请仅在你有权管理或已获明确授权的网络环境中使用连接功能，并遵守所在网络管理制度与相关法律法规；因越权使用产生的后果由使用者自行承担。自动更新会检查 GitHub Releases，只替换程序文件，保留 config 与日志，并自动重建桌面快捷方式；升级时保留 config/settings.json。</p></section>
+<section><h2>下载与环境风险</h2><p>安装包与压缩包来自 GitHub Releases 与本站备用镜像，请核对来源后运行。软件与页面均按现状提供，可能因操作系统环境、权限、网络状况或第三方服务变化而出现异常；本站不保证对所有设备与网络环境的兼容性，也不提供远程代配置服务。</p></section>
+<section><h2>隐私、服务边界与规则变更</h2><p>诊断在本机执行，不上传任何诊断数据；配置、审计日志与设置文件留存在你的电脑上。本站不收集或存储个人信息，也不投放广告。用户协议如有更新，会在协议页（https://e-acc.pages.dev/terms.html）公布新的版本号与更新日期，更新后继续使用即视为接受新版本。</p></section>
+</div>
+<a class="back" href="/">← 返回 e-acc</a>
+</main>
+<script>try{localStorage.setItem('termsAck:EAcc','EAcc20261226100857ReacceptTerms');}catch(e){}</script>
+</body>
+</html>

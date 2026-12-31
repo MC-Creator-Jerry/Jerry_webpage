@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-19",
   "note": "产品清单唯一真相源。改这里即可让 小蓝页产品页 / 帮助中心 同步更新（顶栏搜索另见 functions/api/search.js）。",
   "products": [
     {
@@ -99,6 +99,20 @@
       "since": "2026-10-01"
     },
     {
+      "id": "contact",
+      "name": "联系 JerryContact",
+      "en": "JerryContact",
+      "type": "site",
+      "img": "/icons/contact.svg",
+      "shape": "round",
+      "url": "https://jerrycontact.pages.dev/",
+      "external": true,
+      "desc": "联系与消息中心：单聊群聊、联系人标记、个人主页与通知，支持消息引用回复。",
+      "descEn": "Contacts and messaging: direct and group chats, contact marks, personal home, notifications and quote replies.",
+      "keys": "contact 联系 聊天 消息 群聊 联系人 标记 个人主页 通讯 jerrycontact",
+      "since": "2026-12-03"
+    },
+    {
       "id": "bookstation",
       "name": "书栈 BookStation",
       "en": "BookStation",
@@ -167,17 +181,17 @@
       "shape": "round",
       "url": "https://e-acc.pages.dev/",
       "external": true,
-      "desc": "授权网络工具箱：全站并发只读诊断（鹰角优先）、逐跳丢包、延迟趋势、一键体检、DNS 预热与加速对比，一键安装包。",
-      "descEn": "Authorized network toolbox: parallel read-only diagnostics (Hypergryph first), hop loss, latency trends, checkup, DNS warmup, one-click installer.",
-      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 丢包 体检 工具 软件 授权",
+      "desc": "授权网络工具箱：全站并发只读诊断（鹰角优先）、逐跳丢包、延迟趋势、一键体检、网络概览/无线/网关/TLS握手/DNS解析链/吞吐/IPv6 本机体检、DNS 预热与加速对比，一键安装包。",
+      "descEn": "Authorized network toolbox: parallel read-only diagnostics (Hypergryph first), hop loss, latency trends, checkup, local network/HTTPS/IPv6 inspection, DNS warmup, one-click installer.",
+      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 丢包 体检 工具 软件 授权 tls ipv6 网关 无线 吞吐",
       "since": "2026-12-13",
       "tag": {
         "zh": "持续维护中",
         "en": "Maintained"
       },
       "verId": "eaccVer",
-      "verZh": "v1.7.1 · 全站诊断口径修正",
-      "verEn": "v1.7.1 · Diagnostics label fix"
+      "verZh": "v1.9.0 · 本机网络体检",
+      "verEn": "v1.9.0 · Local network checkup"
     }
   ]
 }

@@ -1,7 +1,11 @@
 {
-  "version": "1.7.2",
+  "version": "1.8.0",
   "releaseBase": "https://github.com/MC-Creator-Jerry/e-acc",
   "releaseAsset": "e-acc.zip",
   "setupAsset": "e-acc-setup.exe",
-  "updated": "2026-12-17"
+  "arm64Asset": "e-acc-setup-arm64.exe",
+  "arm64ZipAsset": "e-acc-arm64.zip",
+  "macAsset": "e-acc-mac.zip",
+  "platformNotice": "开发者仅使用 Win64 平台验证；ARM64 与 macOS 版本未经实测。",
+  "updated": "2026-12-31"
 }

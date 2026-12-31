@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19",
+  "updatedAt": "2026-12-31",
   "note": "产品清单唯一真相源。改这里即可让 小蓝页产品页 / 帮助中心 同步更新（顶栏搜索另见 functions/api/search.js）。",
   "products": [
     {
@@ -181,17 +181,38 @@
       "shape": "round",
       "url": "https://e-acc.pages.dev/",
       "external": true,
-      "desc": "授权网络工具箱：全站并发只读诊断（鹰角优先）、逐跳丢包、延迟趋势、一键体检、网络概览/无线/网关/TLS握手/DNS解析链/吞吐/IPv6 本机体检、DNS 预热与加速对比，一键安装包。",
-      "descEn": "Authorized network toolbox: parallel read-only diagnostics (Hypergryph first), hop loss, latency trends, checkup, local network/HTTPS/IPv6 inspection, DNS warmup, one-click installer.",
-      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 丢包 体检 工具 软件 授权 tls ipv6 网关 无线 吞吐",
+      "desc": "授权网络工具箱：全站并发只读诊断（鹰角优先）、扫描已装软件并发探测（后台扫描不卡界面）、逐跳丢包、延迟趋势、一键体检、本机网络体检、DNS 预热与加速对比，一键安装包。",
+      "descEn": "Authorized network toolbox: parallel read-only diagnostics (Hypergryph first), background concurrent installed-app scan, hop loss, latency trends, checkup, local network inspection, DNS warmup, one-click installer.",
+      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 丢包 体检 工具 软件 授权 扫描 已装软件 tls ipv6 网关 无线 吞吐",
       "since": "2026-12-13",
       "tag": {
         "zh": "持续维护中",
         "en": "Maintained"
       },
       "verId": "eaccVer",
-      "verZh": "v1.9.0 · 本机网络体检",
-      "verEn": "v1.9.0 · Local network checkup"
+      "verZh": "v1.9.1 · 扫描修复",
+      "verEn": "v1.9.1 · Scan fix"
+    },
+    {
+      "id": "windynamic",
+      "name": "Windynamic",
+      "en": "Windynamic",
+      "type": "software",
+      "img": "/icons/windynamic.svg",
+      "shape": "round",
+      "url": "https://windynamic.pages.dev/",
+      "external": true,
+      "desc": "Windows 桌面灵动岛 + 桌面小组件 + 系统优化 + 可操作电脑的 AI 助手。",
+      "descEn": "Windows dynamic island, desktop widgets, PC optimizer and an AI assistant that can operate your computer.",
+      "keys": "windynamic 灵动岛 小组件 桌面 优化 清理 ai 助手 电脑操作 看屏 视觉 快捷键 软件 windows",
+      "since": "2026-12-31",
+      "verId": "windynamicVer",
+      "verZh": "2026.1231.1345 · 立即下载",
+      "verEn": "2026.1231.1345 · Download now",
+      "tag": {
+        "zh": "新上线",
+        "en": "New"
+      }
     }
   ]
 }

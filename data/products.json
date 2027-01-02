@@ -1,4 +1,4 @@
-{
+﻿{
   "updatedAt": "2026-12-31",
   "note": "产品清单唯一真相源。改这里即可让 小蓝页产品页 / 帮助中心 同步更新（顶栏搜索另见 functions/api/search.js）。",
   "products": [
@@ -189,8 +189,8 @@
         "en": "Maintained"
       },
       "verId": "eaccVer",
-      "verZh": "v1.9.2 · 界面大改版",
-      "verEn": "v1.9.2 · UI redesign"
+      "verZh": "v1.9.3 · 代码优化",
+      "verEn": "v1.9.3 · Code optimization"
     },
     {
       "id": "windynamic",

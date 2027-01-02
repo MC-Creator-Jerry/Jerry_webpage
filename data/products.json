@@ -14,11 +14,10 @@
       "desc": "Windows 系统清理与内存优化小工具。",
       "descEn": "Windows system cleanup and memory optimization tool.",
       "keys": "clean cleanopt 清理 优化 加速 内存 系统 垃圾 windows 工具 软件",
-      "doc": "/helpcenter/cleanopt-doc/",
       "since": "2026-08-31",
       "verId": "cleanoptVer",
-      "verZh": "2026.1207.2020 · 立即下载",
-      "verEn": "2026.1207.2020 · Download now",
+      "verZh": "2026.1231.1352 · 前往专站下载",
+      "verEn": "2026.1231.1352 · Visit official site",
       "tag": {
         "zh": "持续维护中",
         "en": "Maintained"
@@ -181,17 +180,17 @@
       "shape": "round",
       "url": "https://e-acc.pages.dev/",
       "external": true,
-      "desc": "授权网络工具箱：全站并发只读诊断（鹰角优先）、扫描已装软件并发探测（后台扫描不卡界面）、逐跳丢包、延迟趋势、一键体检、本机网络体检、DNS 预热与加速对比，一键安装包。",
-      "descEn": "Authorized network toolbox: parallel read-only diagnostics (Hypergryph first), background concurrent installed-app scan, hop loss, latency trends, checkup, local network inspection, DNS warmup, one-click installer.",
-      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 丢包 体检 工具 软件 授权 扫描 已装软件 tls ipv6 网关 无线 吞吐",
+      "desc": "授权网络工具箱：全新界面（DPI 自适应/圆角卡片/重绘顶栏与标签页），全站并发只读诊断（鹰角优先）、链路评分、扫描已装软件、逐跳丢包、延迟趋势、一键体检、本机网络体检、DNS 预热与加速对比，一键安装包。",
+      "descEn": "Authorized network toolbox with redesigned DPI-aware UI: parallel read-only diagnostics (Hypergryph first), link scoring, installed-app scan, hop loss, latency trends, network checkup, DNS warmup, one-click installer.",
+      "keys": "eacc e-acc 加速 网络 诊断 链路 dns 鹰角 游戏 ping 延迟 丢包 体检 工具 软件 授权 扫描 已装软件 tls ipv6 网关 无线 吞吐 界面 美化",
       "since": "2026-12-13",
       "tag": {
         "zh": "持续维护中",
         "en": "Maintained"
       },
       "verId": "eaccVer",
-      "verZh": "v1.9.1 · 扫描修复",
-      "verEn": "v1.9.1 · Scan fix"
+      "verZh": "v1.9.2 · 界面大改版",
+      "verEn": "v1.9.2 · UI redesign"
     },
     {
       "id": "windynamic",
@@ -202,13 +201,13 @@
       "shape": "round",
       "url": "https://windynamic.pages.dev/",
       "external": true,
-      "desc": "Windows 桌面灵动岛 + 桌面小组件 + 系统优化 + 可操作电脑的 AI 助手。",
-      "descEn": "Windows dynamic island, desktop widgets, PC optimizer and an AI assistant that can operate your computer.",
+      "desc": "Windows 桌面灵动岛 + 桌面小组件 + 系统优化 + 可操作电脑、能看屏的 AI 助手；快捷键可自定义。",
+      "descEn": "Windows dynamic island, desktop widgets, PC optimizer and an AI assistant that can operate your computer; customizable hotkeys.",
       "keys": "windynamic 灵动岛 小组件 桌面 优化 清理 ai 助手 电脑操作 看屏 视觉 快捷键 软件 windows",
       "since": "2026-12-31",
       "verId": "windynamicVer",
-      "verZh": "2026.1231.1345 · 立即下载",
-      "verEn": "2026.1231.1345 · Download now",
+      "verZh": "2027.0101.1400 · 测试版",
+      "verEn": "2027.0101.1400 · Beta",
       "tag": {
         "zh": "新上线",
         "en": "New"

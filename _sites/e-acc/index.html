@@ -1,332 +1,570 @@
 <!DOCTYPE html>
-
 <html lang="zh-CN">
-
 <head>
-
 <meta charset="utf-8">
-
 <meta name="viewport" content="width=device-width,initial-scale=1">
-
-<title>e-acc · 授权网络工具箱</title>
-
-<meta name="description" content="e-acc 本地网络工具箱：全站只读链路诊断（鹰角优先）、DNS 优选、多维评分与智能选点。不代理、不绕墙。">
-
+<title>e-acc · 授权网络工具箱 — 只读链路诊断与本地网络体检</title>
+<meta name="description" content="e-acc 本地网络工具箱：全站并发只读链路诊断（鹰角优先）、逐跳丢包、延迟趋势、链路评分、本机网络与 HTTPS 体检、DNS 预热与加速对比。不代理、不绕墙、不改系统设置。">
+<meta name="theme-color" content="#070d1a">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-
 <style>
-
-:root{--bg:#0f172a;--card:#1e293b;--card2:#334155;--fg:#e2e8f0;--sub:#94a3b8;--pri:#3b82f6;--pri2:#60a5fa;--ok:#10b981;--warn:#f59e0b;--border:#334155}
-
+:root{
+  --bg:#070d1a; --bg2:#0a1222; --panel:#0e182b; --panel2:#111e36; --line:rgba(148,163,184,.16);
+  --fg:#e7eef9; --sub:#93a4bd; --muted:#6b7f9c;
+  --pri:#3b82f6; --pri2:#60a5fa; --cyan:#38bdf8; --ok:#34d399; --warn:#fbbf24; --danger:#fb7185;
+  --radius:18px; --shadow:0 24px 60px rgba(0,0,0,.45);
+  --font:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Cascadia Code",Consolas,"SFMono-Regular",Menlo,monospace;
+}
 *{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{font-family:var(--font);background:var(--bg);color:var(--fg);line-height:1.7;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--pri2);text-decoration:none}
+a:hover{color:#93c5fd}
+img{max-width:100%;display:block}
+code{font-family:var(--mono);font-size:.88em;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.22);color:#bfdbfe;padding:1px 7px;border-radius:6px;white-space:nowrap}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
 
-body{font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--fg);line-height:1.7;min-height:100vh}
+/* ---------- 顶部导航 ---------- */
+.nav{position:sticky;top:0;z-index:50;background:rgba(7,13,26,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;gap:26px;height:66px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--fg);font-weight:800;letter-spacing:-.3px}
+.brand:hover{color:var(--fg)}
+.brand img{width:34px;height:34px}
+.brand-name{font-size:19px}
+.brand-name em{font-style:normal;color:var(--pri2)}
+.brand-tag{font-size:12px;font-weight:500;color:var(--muted);padding-left:10px;border-left:1px solid var(--line);margin-left:2px}
+.nav .links{display:flex;gap:22px;margin-left:auto}
+.nav .links a{color:var(--sub);font-size:14px;font-weight:500;transition:color .2s}
+.nav .links a:hover{color:var(--fg)}
+.nav-cta{display:flex;gap:10px;align-items:center}
+@media(max-width:900px){.nav .links{display:none}.nav-cta{margin-left:auto}.brand-tag{display:none}}
 
-.wrap{max-width:920px;margin:0 auto;padding:0 20px}
+/* ---------- 按钮 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:14px;border-radius:12px;padding:11px 20px;border:1px solid transparent;cursor:pointer;transition:transform .18s,background .18s,border-color .18s,box-shadow .18s;white-space:nowrap;color:#fff}
+.btn:hover{transform:translateY(-1px)}
+.btn.sm{padding:8px 14px;font-size:13px;border-radius:10px}
+.btn.lg{padding:15px 26px;font-size:16px;border-radius:14px}
+.btn-pri{background:linear-gradient(135deg,#2563eb,#3b82f6 55%,#38bdf8);box-shadow:0 10px 26px rgba(37,99,235,.35)}
+.btn-pri:hover{color:#fff;box-shadow:0 14px 32px rgba(37,99,235,.5)}
+.btn-ghost{background:rgba(148,163,184,.08);border-color:var(--line);color:var(--fg)}
+.btn-ghost:hover{background:rgba(148,163,184,.16);color:var(--fg);border-color:rgba(148,163,184,.35)}
+.btn-soft{background:rgba(59,130,246,.13);border-color:rgba(59,130,246,.32);color:#cfe2ff}
+.btn-soft:hover{background:rgba(59,130,246,.22);color:#fff}
 
-header{padding:72px 0 40px;text-align:center}
+/* ---------- Hero ---------- */
+.hero{position:relative;padding:82px 0 70px;overflow:hidden}
+.hero-bg{position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(720px 420px at 12% -8%,rgba(37,99,235,.34),transparent 62%),
+  radial-gradient(620px 380px at 88% 12%,rgba(56,189,248,.18),transparent 65%),
+  radial-gradient(540px 320px at 55% 110%,rgba(52,211,153,.10),transparent 70%);
+}
+.hero-bg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(148,163,184,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.055) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 30%,transparent 78%);-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 30%,transparent 78%)}
+.hero-grid{position:relative;display:grid;grid-template-columns:1.04fr .96fr;gap:52px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#bfdbfe;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.3);border-radius:99px;padding:5px 14px;margin-bottom:18px}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(52,211,153,.18)}
+h1{font-size:clamp(34px,4.6vw,56px);line-height:1.14;letter-spacing:-1.4px;font-weight:850;margin-bottom:18px}
+h1 .grad{background:linear-gradient(100deg,#60a5fa 0%,#38bdf8 45%,#34d399 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--sub);font-size:16.5px;max-width:540px;margin-bottom:26px}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.chip{font-size:12px;font-weight:600;color:var(--sub);border:1px solid var(--line);background:rgba(148,163,184,.06);border-radius:99px;padding:4px 12px}
+.chip.ok{color:#a7f3d0;border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.08)}
+.hero-meta{display:flex;gap:26px;flex-wrap:wrap;padding-top:20px;border-top:1px solid var(--line)}
+.hero-meta div{display:flex;flex-direction:column}
+.hero-meta b{font-size:14.5px;color:var(--fg)}
+.hero-meta span{font-size:12px;color:var(--muted)}
 
-.logo{width:96px;height:96px;margin:0 auto 18px;display:block}
+.hero-shot{position:relative}
+.shot-frame{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(148,163,184,.22);background:#0b1528;box-shadow:var(--shadow);transform:perspective(1400px) rotateY(-4deg) rotateX(1.5deg)}
+.hero-shot .shot-frame{transition:transform .5s ease}
+.hero-shot .shot-frame:hover{transform:perspective(1400px) rotateY(0) rotateX(0)}
+.shot-bar{display:flex;align-items:center;gap:6px;padding:9px 12px;background:linear-gradient(180deg,#101c33,#0c1629);border-bottom:1px solid var(--line)}
+.shot-bar i{width:9px;height:9px;border-radius:50%;background:#334155}
+.shot-bar i:nth-child(1){background:#fb7185}.shot-bar i:nth-child(2){background:#fbbf24}.shot-bar i:nth-child(3){background:#34d399}
+.shot-bar span{margin-left:8px;font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.float-tag{position:absolute;left:-18px;bottom:26px;background:rgba(10,18,34,.92);border:1px solid rgba(52,211,153,.35);color:#a7f3d0;font-size:12px;font-weight:700;padding:7px 13px;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+.float-tag.t2{left:auto;right:-14px;top:66px;bottom:auto;color:#bfdbfe;border-color:rgba(59,130,246,.4)}
+@media(max-width:980px){
+  .hero{padding-top:56px}
+  .hero-grid{grid-template-columns:1fr;gap:38px}
+  .shot-frame{transform:none}
+  .float-tag{left:10px}.float-tag.t2{right:10px}
+  .lead{max-width:none}
+}
 
-h1{font-size:44px;font-weight:800;letter-spacing:-1px}
+/* ---------- 通用 section ---------- */
+.section{padding:72px 0;position:relative}
+.section-head{max-width:720px;margin-bottom:34px}
+.kicker{font-size:12px;font-weight:800;letter-spacing:1.6px;color:var(--cyan);text-transform:uppercase;margin-bottom:10px}
+h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.6px;line-height:1.25;margin-bottom:12px}
+.section-head p{color:var(--sub);font-size:15px}
+.alt{background:linear-gradient(180deg,transparent,rgba(15,23,42,.55) 12%,rgba(15,23,42,.55) 88%,transparent)}
 
-h1 span{color:var(--pri2)}
+/* ---------- 真实截图 ---------- */
+.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+.shot-card{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--panel);box-shadow:0 14px 36px rgba(0,0,0,.28);transition:transform .25s,border-color .25s}
+.shot-card:hover{transform:translateY(-3px);border-color:rgba(96,165,250,.4)}
+.shot-card figure{margin:0}
+.shot-card img{width:100%;height:auto;background:#f5f7fa;border-bottom:1px solid var(--line)}
+.shot-card figcaption{padding:16px 20px 18px}
+.shot-card h3{font-size:15.5px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.shot-card h3 em{font-style:normal;font-size:11px;font-weight:700;color:#93c5fd;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.28);padding:2px 8px;border-radius:99px}
+.shot-card p{font-size:13.5px;color:var(--sub)}
+.real-note{display:flex;align-items:flex-start;gap:10px;margin-top:20px;font-size:13px;color:var(--sub);background:rgba(52,211,153,.06);border:1px solid rgba(52,211,153,.22);border-radius:12px;padding:12px 16px}
+.real-note b{color:#a7f3d0;white-space:nowrap}
+@media(max-width:760px){.shots{grid-template-columns:1fr}}
 
-.tagline{color:var(--sub);font-size:16px;margin-top:10px}
+/* ---------- 功能 ---------- */
+.features{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media(max-width:1040px){.features{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.features{grid-template-columns:1fr}}
+.feat{padding:20px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(17,30,54,.8),rgba(14,24,43,.8));transition:border-color .2s,transform .2s}
+.feat:hover{border-color:rgba(96,165,250,.38);transform:translateY(-2px)}
+.feat .ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;margin-bottom:12px;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.28);color:#93c5fd}
+.feat .ico svg{width:20px;height:20px}
+.feat h3{font-size:15px;margin-bottom:6px}
+.feat p{font-size:13px;color:var(--sub)}
 
-.badges{margin-top:20px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+/* ---------- 下载 ---------- */
+.dl-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:20px;align-items:start}
+@media(max-width:860px){.dl-grid{grid-template-columns:1fr}}
+.dl-main,.dl-card,.rule-note{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius)}
+.dl-main{padding:28px;background:linear-gradient(160deg,rgba(37,99,235,.16),rgba(14,24,43,.9) 46%)}
+.dl-head{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.os{font-size:12px;font-weight:700;color:#cfe2ff;background:rgba(59,130,246,.18);border:1px solid rgba(59,130,246,.35);border-radius:99px;padding:3px 11px}
+.rec{font-size:12px;font-weight:700;color:#a7f3d0;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.34);border-radius:99px;padding:3px 11px}
+.dl-main h3{font-size:22px;margin-bottom:10px}
+.dl-main p,.dl-card p{font-size:13.5px;color:var(--sub)}
+.verline{font-size:13px;color:#bfdbfe;font-weight:700;margin-bottom:10px}
+.dl-actions{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 14px}
+.dl-meta{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);padding-top:14px;border-top:1px solid var(--line)}
+.dl-meta a{color:var(--pri2)}
+.dl-side{display:flex;flex-direction:column;gap:16px}
+.dl-card{padding:22px}
+.dl-card h4{font-size:15px;margin-bottom:6px}
+.dl-mini{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}
+.dl-mini.col{flex-direction:column;align-items:stretch}
+.dl-mini.col .btn{justify-content:flex-start}
+.dl-mini a.link{font-size:12.5px}
+.warn-card{background:linear-gradient(160deg,rgba(251,191,36,.10),rgba(14,24,43,.9) 55%);border-color:rgba(251,191,36,.3)}
+.warn-card h4,.warn-title{color:#fde68a}
+.warn-title{font-size:14.5px;font-weight:800;margin-bottom:8px}
+.warn-card strong{color:#fde68a}
+.rule-note{display:flex;gap:16px;align-items:flex-start;margin-top:18px;padding:18px 22px;font-size:13.5px;color:var(--sub);background:rgba(14,24,43,.7)}
+.rule-note b{color:#fcd34d;white-space:nowrap;padding-top:1px}
+.rule-note strong{color:#e7eef9}
+@media(max-width:640px){.rule-note{flex-direction:column;gap:6px}}
 
-.badge{background:var(--card);border:1px solid var(--border);border-radius:99px;padding:6px 14px;font-size:12px;color:var(--sub)}
+/* ---------- 步骤 ---------- */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;counter-reset:s}
+@media(max-width:1040px){.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.steps{grid-template-columns:1fr}}
+.step{position:relative;padding:20px 18px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.step::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#2563eb,#38bdf8);color:#fff;font-weight:800;font-size:13px;margin-bottom:12px}
+.step h3{font-size:14.5px;margin-bottom:6px}
+.step p{font-size:13px;color:var(--sub)}
 
-.badge.ok{color:var(--ok);border-color:#065f46}
+/* ---------- CLI ---------- */
+.split{display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:center}
+.split>*{min-width:0}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+.term{border:1px solid rgba(148,163,184,.22);border-radius:16px;overflow:hidden;background:#0a1120;box-shadow:var(--shadow);min-width:0;max-width:100%}
+.term-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;background:#0e1830;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);font-family:var(--mono)}
+.term-bar i{width:9px;height:9px;border-radius:50%;background:#334155}
+.term-bar i:nth-child(1){background:#fb7185}.term-bar i:nth-child(2){background:#fbbf24}.term-bar i:nth-child(3){background:#34d399}
+.term pre{padding:18px 20px;overflow-x:auto;max-width:100%;font-family:var(--mono);font-size:12.5px;line-height:1.95;color:#cbd5e1;white-space:pre}
+.term pre code{white-space:pre;background:none;border:0;padding:0;color:inherit;font-size:inherit;border-radius:0}
+.term .cm{color:#64748b}.term .fl{color:#7dd3fc}.term .ar{color:#86efac}
+.cli-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.cli-tags span{font-family:var(--mono);font-size:12px;color:#bfdbfe;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.22);padding:3px 10px;border-radius:8px}
 
-section{margin-bottom:28px}
+/* ---------- 目标表 ---------- */
+.table-card{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:12px 20px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:12px;letter-spacing:.4px;color:var(--muted);font-weight:700;background:rgba(148,163,184,.05)}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:rgba(59,130,246,.05)}
+td:first-child{color:var(--fg);font-weight:600;white-space:nowrap}
+td code{white-space:normal}
+@media(max-width:600px){th,td{padding:10px 14px}td:first-child{white-space:normal}}
 
-.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px}
-
-h2{font-size:20px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
-
-h2 .dot{width:8px;height:8px;background:var(--pri);border-radius:50%}
-
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--pri);color:#fff;border:0;border-radius:10px;padding:14px 28px;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;transition:.2s}
-
-.btn:hover{background:var(--pri2);transform:translateY(-2px)}
-
-.btn.ghost{background:var(--card2);color:var(--fg)}
-
-.btn.ghost:hover{background:#475569}
-
-.download-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-
-.version{color:var(--pri2);font-weight:700}
-
-.meta{color:var(--sub);font-size:13px;margin-top:12px}
-
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-
-.feature{background:var(--card2);border-radius:12px;padding:18px}
-
-.feature h3{font-size:15px;margin-bottom:8px;color:var(--pri2)}
-
-.feature p{font-size:13px;color:var(--sub)}
-
-table{width:100%;border-collapse:collapse;font-size:13px}
-
-td,th{padding:9px 12px;border-bottom:1px solid var(--border);text-align:left}
-
-th{color:var(--sub);font-weight:600}
-
-code{background:#0b1220;padding:2px 6px;border-radius:5px;color:var(--pri2);font-size:12px}
-
-.notice{background:#1c1917;border:1px solid #78350f;border-radius:12px;padding:16px;color:#fcd34d;font-size:13px;margin-top:16px}
-
-.warn{background:#3b2308;border:1px solid #f59e0b;border-radius:12px;padding:16px;color:#fde68a;font-size:13px;margin-top:16px}
-
-.warn .btn.ghost{background:#5a3a12;color:#fef3c7;border:1px solid #b45309;font-size:13px;padding:10px 16px}
-
-.warn .btn.ghost:hover{background:#7c4a15}
-
-.brand-link{color:var(--pri2);font-weight:700;text-decoration:none}
-
-.brand-link:hover{text-decoration:underline}
-
-.steps{counter-reset:s;list-style:none}
-
-.steps li{counter-increment:s;padding:10px 0 10px 44px;position:relative;color:var(--sub);font-size:14px}
-
-.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;background:var(--pri);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px}
-
-footer{text-align:center;padding:40px 20px;color:var(--sub);font-size:13px;border-top:1px solid var(--border);margin-top:40px}
-
-a{color:var(--pri2)}
-
+/* ---------- 页脚 ---------- */
+footer{border-top:1px solid var(--line);padding:38px 0 46px;background:#050a14}
+.foot-in{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.foot-links{display:flex;gap:18px;flex-wrap:wrap}
+.foot-links a{color:var(--sub)}
+.foot-links a:hover{color:var(--fg)}
+.brand-link{color:var(--pri2);font-weight:700}
 </style>
-
-  <link rel="stylesheet" href="/terms-gate.css?v=20261229103500" />
+<link rel="stylesheet" href="/terms-gate.css?v=20261229103500" />
 </head>
+<body id="top">
 
-<body>
-
-<div class="wrap">
-
-<header>
-
-  <a href="https://phantalcon.pages.dev/" target="_blank" rel="noopener noreferrer" aria-label="访问 PHANTALCON 幻鹰重构总品牌站"><img class="logo" src="favicon.svg" alt="e-acc"></a>
-
-  <h1>e-<span>acc</span></h1>
-
-  <p class="tagline">授权网络工具箱 · 只读链路诊断 · 本地运行</p>
-
-  <div class="badges">
-
-    <span class="badge ok">● 只读诊断</span>
-
-    <span class="badge ok">● 不代理流量</span>
-
-    <span class="badge">● 不绕过访问限制</span>
-
-    <span class="badge">● 开源</span>
-
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="e-acc 首页">
+      <img src="favicon.svg" alt="e-acc 图标" width="34" height="34">
+      <span class="brand-name">e-<em>acc</em></span>
+      <span class="brand-tag">授权网络工具箱</span>
+    </a>
+    <nav class="links" aria-label="页面导航">
+      <a href="#shots">真实截图</a>
+      <a href="#features">能力</a>
+      <a href="#download">下载</a>
+      <a href="#start">上手</a>
+      <a href="#cli">命令行</a>
+      <a href="#targets">预置目标</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-ghost sm" href="https://github.com/MC-Creator-Jerry/e-acc" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-pri sm" href="#download">下载</a>
+    </div>
   </div>
-
 </header>
 
-
-
-<section class="card">
-
-  <h2><span class="dot"></span>下载</h2>
-
-  <p class="version" id="verText">正在读取 GitHub 最新版本…</p>
-
-  <div class="download-row" style="margin-top:16px">
-
-    <a class="btn" id="dlSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe">⬇ 安装包 · Win64（推荐）</a>
-
-    <a class="btn ghost" id="dlMain" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip">zip · Win64</a>
-
-    <a class="btn ghost" id="dlSetupMirror" href="/e-acc-setup.exe">安装包备用镜像</a>
-
-    <a class="btn ghost" id="dlMirror" href="/e-acc.zip">zip 备用镜像</a>
-
-  </div>
-
-  <p class="meta">推荐安装包：双击 <code>e-acc-setup.exe</code> 自动解压到 <code>%LOCALAPPDATA%\e-acc</code>，创建桌面和开始菜单快捷方式，全程无终端窗口；升级时保留 <code>config/settings.json</code>。zip 仅供手动部署。GitHub 打不开时用备用镜像。</p>
-
-  <div class="warn" role="alert">
-
-    <b>⚠ 平台警告：开发者仅使用 Win64 平台验证。</b><br>
-
-    下列 ARM64 与 macOS 构建<b>均未经实测</b>，仅提供构建产物供预览与试用；如遇兼容问题请到 GitHub Issues 反馈。
-
-    <div class="download-row" style="margin-top:12px;margin-bottom:0">
-
-      <a class="btn ghost" id="dlArmSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup-arm64.exe">Windows ARM64 安装包（未测试）</a>
-
-      <a class="btn ghost" id="dlArmZip" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-arm64.zip">Windows ARM64 zip（未测试）</a>
-
-      <a class="btn ghost" id="dlMac" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-mac.zip">macOS 原生版 .app（未测试）</a>
-
+<main>
+<section class="hero">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="dot"></span> Windows 本地工具 · 只读诊断 · 开源</div>
+      <h1>看清网络链路，<br><span class="grad">再做本地优化</span></h1>
+      <p class="lead">e-acc 是一款面向授权与公开网络的本地诊断工具箱：全站并发测延迟、逐跳丢包、延迟趋势、本机网络与 HTTPS 体检，再给出只读的优化建议。不代理流量，不绕过访问限制，不修改系统设置。</p>
+      <div class="hero-cta">
+        <a class="btn btn-pri lg js-setup" id="heroDl" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe">⬇ 下载安装包 · Win64</a>
+        <a class="btn btn-ghost lg" href="#shots">查看真实截图</a>
+      </div>
+      <div class="chips">
+        <span class="chip ok">● 只读诊断</span>
+        <span class="chip ok">● 不代理流量</span>
+        <span class="chip">不绕过访问限制</span>
+        <span class="chip">开源</span>
+      </div>
+      <div class="hero-meta">
+        <div><b class="js-ver" id="verText">正在读取 GitHub 最新版本…</b><span>来自 GitHub Releases</span></div>
+        <div><b>5 个功能页</b><span>内网 / 链路 / 网站 / 高级 / 体检</span></div>
+        <div><b>20 条 CLI 命令</b><span>支持无人值守脚本调用</span></div>
+      </div>
     </div>
 
+    <div class="hero-shot">
+      <div class="shot-frame">
+        <div class="shot-bar"><i></i><i></i><i></i><span>e-acc · 链路优化 · 全站诊断</span></div>
+        <img src="shots/link-diag.png" alt="e-acc 链路优化页真实截图：全站并发诊断输出" width="1470" height="1050" fetchpriority="high">
+      </div>
+      <span class="float-tag">实机截图 · 未合成</span>
+      <span class="float-tag t2">只读探测 · 不转发流量</span>
+    </div>
   </div>
-
-  <div class="notice">这套工具只做只读诊断和配置生成：测延迟、多维评分、逐跳丢包、网关/TLS/DNS 链/吞吐/IPv6 体检、DNS 预热、生成 preconnect/缓存头配置。<b>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</b></div>
-
 </section>
 
-
-
-<section class="card">
-
-  <h2><span class="dot"></span>能做什么</h2>
-
-  <div class="grid">
-
-    <div class="feature"><h3>内网连接</h3><p>官方 WireGuard，导入配置、连接/断开、状态查询。必须在配置里标记授权才允许连接，操作写审计日志。</p></div>
-
-    <div class="feature"><h3>链路优化</h3><p>全站一键诊断（鹰角优先）：延迟、TCP 端口、DNS 优选、MTU 探测。只读探测，不碰对方服务器。</p></div>
-
-    <div class="feature"><h3>网站加速（扫描 v1.9.1 修复）</h3><p>扫描本机已安装软件（51 项内置映射、并发探测不卡界面），识别官方联网域名批量诊断；生成 preconnect、缓存头、懒加载配置片段。</p></div>
-
-    <div class="feature"><h3>网络体检（v1.9.0）</h3><p>网卡/无线信号、网关基线（区分本机 Wi-Fi 问题还是外网问题）、网卡实时吞吐、IPv6、HTTPS 握手分段耗时与证书、DNS 解析链对照，全部只读。</p></div>
-
-    <div class="feature"><h3>自动更新</h3><p>检查 GitHub Releases，有新版本一键更新。只换程序文件，config 和日志不动，并自动重建桌面快捷方式。</p></div>
-
+<section class="section alt" id="shots">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">Real Screenshots</div>
+      <h2>界面与输出，全部来自实机运行</h2>
+      <p>下面每一张图都是 e-acc 在 Windows 150% 缩放环境下真实启动、点击对应功能后采集的窗口画面，没有拼接或模拟界面。图里的延迟、评分与证书信息取自当次真实网络环境，仅作展示，不代表你的网络结果。</p>
+    </div>
+    <div class="shots">
+      <div class="shot-card">
+        <figure>
+          <img src="shots/link-diag.png" alt="e-acc 链路优化页：全站诊断（鹰角优先）真实输出" width="1470" height="1050" loading="lazy">
+          <figcaption>
+            <h3>全站诊断（鹰角优先）<em>链路优化</em></h3>
+            <p>一次并发探测全部预置站点，ICMP 延迟与丢包按结果排序，3/3 通才计入平均值；只读探测，不触碰对方服务器。</p>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="shot-card">
+        <figure>
+          <img src="shots/pro-score.png" alt="e-acc 高级诊断页：链路评分真实输出" width="1470" height="1050" loading="lazy">
+          <figcaption>
+            <h3>链路评分<em>高级诊断</em></h3>
+            <p>延迟 50% + 抖动 20% + 丢包 30% 加权评分，输出 A/B/C/D 等级、采样口径与本地调优建议，全部在本机只读计算。</p>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="shot-card">
+        <figure>
+          <img src="shots/net-tls.png" alt="e-acc 网络体检页：HTTPS 握手诊断真实输出" width="1470" height="1050" loading="lazy">
+          <figcaption>
+            <h3>HTTPS 握手诊断<em>网络体检</em></h3>
+            <p>DNS / TCP / TLS 分段耗时、TLS 协议与套件、证书主体与到期天数；只做握手和读取证书，不发送 HTTP 业务请求。</p>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="shot-card">
+        <figure>
+          <img src="shots/site-config.png" alt="e-acc 网站加速页：生成加速配置真实输出" width="1470" height="1050" loading="lazy">
+          <figcaption>
+            <h3>站点加速配置<em>网站加速</em></h3>
+            <p>按站点生成 preconnect / dns-prefetch 片段与 Cloudflare Pages 可用的缓存头模版，复制即可用，不代理流量。</p>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="real-note"><b>截图说明</b><span>截图由 e-acc 真实窗口经系统窗口渲染抓取，未使用 AI 生成或后期拼装。当前截图对应 v1.9.2 的界面；版本更新后界面可能变化，以实际程序为准。</span></div>
   </div>
-
 </section>
 
-
-
-<section class="card">
-
-  <h2><span class="dot"></span>快速开始</h2>
-
-  <ol class="steps">
-
-    <li>下载 <code>e-acc.zip</code> 并解压到任意目录</li>
-
-    <li>从桌面 awa 目录双击 e-acc 快捷方式（无终端窗口，重复双击不会开第二个）</li>
-
-    <li>默认打开「链路优化」页，点「全站诊断（鹰角优先）」即可看到各站连通延迟</li>
-
-    <li>网站加速页点「扫描已装软件」并发识别本机联网端点并诊断（后台扫描，报告同步写入 logs/appscan-latest.txt）</li>
-
-    <li>网络体检页：网络概览 / 无线信息 / 网关体检 / 网卡吞吐 / IPv6 / TLS 握手 / DNS 解析链，一键只读体检</li>
-
-  </ol>
-
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">Capabilities</div>
+      <h2>能做什么</h2>
+      <p>对标同类工具补齐的只读能力，全部本地运行、本地计算、本地落盘。</p>
+    </div>
+    <div class="features">
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l5-5 4 3 5-7 4 4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>全站并发诊断</h3>
+        <p>鹰角优先的预置目标，ICMP 延迟与丢包一次并发测完，无响应自动排末尾；公开站点免授权即可只读探测。</p>
+      </div>
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>授权内网连接</h3>
+        <p>官方 WireGuard 配置导入、连接/断开与状态查询；必须在配置里明确标记授权才允许连接，操作写入审计日志。</p>
+      </div>
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16M7 16V9m5 7V5m5 11v-4" stroke-linecap="round"/></svg></div>
+        <h3>高级诊断工具集</h3>
+        <p>逐跳丢包、延迟趋势、丢包分布、一键体检、分组诊断、阈值告警、持续监测与链路评分，全部只读。</p>
+      </div>
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2" stroke-linecap="round"/></svg></div>
+        <h3>链路评分与智能选点</h3>
+        <p>延迟、抖动、丢包加权成 0–100 分与 A–D 等级，并按同口径比较多个候选目标，给出本地建议。</p>
+      </div>
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3" stroke-linecap="round"/></svg></div>
+        <h3>网站加速配置</h3>
+        <p>扫描已装软件（51 项官方域名映射、并发探测、后台不卡界面）并生成 preconnect、缓存头、懒加载配置片段。</p>
+      </div>
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a10 10 0 100 20 10 10 0 000-20z"/><path d="M2 12h20M12 2c3 3 4.5 6.5 4.5 10S15 19 12 22c-3-3-4.5-6.5-4.5-10S9 5 12 2z"/></svg></div>
+        <h3>本机网络体检</h3>
+        <p>网络概览、无线信号、网关基线、网卡吞吐、IPv6、HTTPS 握手与 DNS 解析链对照，全部只读不改系统设置。</p>
+      </div>
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>自动更新与托盘常驻</h3>
+        <p>读取 GitHub Releases 检查版本，一键更新只替换程序文件并保留 config 与 logs；单实例、关闭收托盘、自动重建快捷方式。</p>
+      </div>
+      <div class="feat">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l6 6-6 6M12 18h8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>命令行与诊断包</h3>
+        <p>20 条命令行命令覆盖诊断/评分/体检/扫描/报告，支持无人值守；脱敏诊断包一键打包，不含隧道密钥。</p>
+      </div>
+    </div>
+  </div>
 </section>
 
-
-
-<section class="card">
-
-  <h2><span class="dot"></span>预置诊断目标</h2>
-
-  <table>
-
-    <tr><th>站点</th><th>域名</th></tr>
-
-    <tr><td>鹰角官网</td><td><code>www.hypergryph.com</code></td></tr>
-
-    <tr><td>明日方舟国服</td><td><code>ak.hypergryph.com</code></td></tr>
-
-    <tr><td>终末地</td><td><code>endfield.hypergryph.com</code></td></tr>
-
-    <tr><td>来自星尘</td><td><code>exa.hypergryph.com</code></td></tr>
-
-    <tr><td>泡姆泡姆</td><td><code>popucom.hypergryph.com</code></td></tr>
-
-    <tr><td>森空岛</td><td><code>www.skland.com</code></td></tr>
-
-    <tr><td>招聘 / 客服</td><td><code>career.hypergryph.com</code> / <code>customer-service.hypergryph.com</code></td></tr>
-
-    <tr><td>海外发行</td><td><code>gryphline.com</code> / <code>ak.gryphline.com</code> / <code>arknights.global</code></td></tr>
-
-  </table>
-
+<section class="section alt" id="download">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">Download</div>
+      <h2>下载 e-acc</h2>
+      <p>推荐 Win64 一键安装包；GitHub 打不开时使用本页备用镜像。所有下载均指向 GitHub Releases 最新版本或本站镜像。</p>
+    </div>
+    <div class="dl-grid">
+      <div class="dl-main">
+        <div class="dl-head"><span class="os">Windows x64</span><span class="rec">推荐</span></div>
+        <h3>一键安装包</h3>
+        <p class="verline js-ver">正在读取最新版本…</p>
+        <p>双击 <code>e-acc-setup.exe</code> 自动解压到 <code>%LOCALAPPDATA%\e-acc</code>，创建桌面和开始菜单快捷方式，全程无终端窗口；升级时保留 <code>config/settings.json</code> 与日志。</p>
+        <div class="dl-actions">
+          <a class="btn btn-pri js-setup" id="dlSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup.exe">⬇ 下载 e-acc-setup.exe</a>
+          <a class="btn btn-ghost" href="https://github.com/MC-Creator-Jerry/e-acc/releases" target="_blank" rel="noopener">查看全部版本</a>
+        </div>
+        <div class="dl-meta">
+          <span>来源：GitHub Releases（MC-Creator-Jerry/e-acc）</span>
+          <span>备用镜像：<a id="dlSetupMirror" href="/e-acc-setup.exe">/e-acc-setup.exe</a>（本站 Cloudflare Pages 镜像）</span>
+        </div>
+      </div>
+      <div class="dl-side">
+        <div class="dl-card">
+          <h4>zip 便携包</h4>
+          <p>解压后即可运行，适合手动部署、U 盘工具盘或不想写入快捷方式时使用。</p>
+          <div class="dl-mini">
+            <a class="btn btn-soft js-zip" id="dlMain" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc.zip">下载 e-acc.zip</a>
+            <a class="link" id="dlMirror" href="/e-acc.zip">站点镜像 /e-acc.zip</a>
+          </div>
+        </div>
+        <div class="dl-card warn-card">
+          <div class="warn-title">⚠ 平台警告：开发者仅使用 Win64 平台验证</div>
+          <p>下列 ARM64 与 macOS 构建<strong>均未经实测</strong>，仅提供构建产物供预览与试用；如遇兼容问题请到 <a href="https://github.com/MC-Creator-Jerry/e-acc/issues" target="_blank" rel="noopener">GitHub Issues</a> 反馈。</p>
+          <div class="dl-mini col">
+            <a class="btn btn-soft js-arm-setup" id="dlArmSetup" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-setup-arm64.exe">Windows ARM64 安装包（未测试）</a>
+            <a class="btn btn-soft js-arm-zip" id="dlArmZip" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-arm64.zip">Windows ARM64 zip（未测试）</a>
+            <a class="btn btn-soft js-mac" id="dlMac" href="https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/e-acc-mac.zip">macOS 原生版 .app（未测试）</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rule-note">
+      <b>边界说明</b>
+      <span>这套工具只做只读诊断和配置生成：测延迟、多维评分、逐跳丢包、网关 / TLS / DNS 链 / 吞吐 / IPv6 体检、DNS 预热、生成 preconnect/缓存头配置。<strong>不做流量代理、不修改 hosts、不绕过学校或单位的网络访问限制。</strong></span>
+    </div>
+  </div>
 </section>
 
+<section class="section" id="start">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">Quick Start</div>
+      <h2>五分钟上手</h2>
+      <p>安装后默认打开「链路优化」页，常用功能都在 5 个标签页里。</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <h3>下载并安装</h3>
+        <p>运行 <code>e-acc-setup.exe</code>（推荐）自动解压并创建快捷方式；或解压 <code>e-acc.zip</code> 手动运行。</p>
+      </div>
+      <div class="step">
+        <h3>启动</h3>
+        <p>双击桌面 e-acc 快捷方式：无终端窗口、单实例，关闭窗口会收进系统托盘，重复双击会唤回已有窗口。</p>
+      </div>
+      <div class="step">
+        <h3>全站诊断</h3>
+        <p>在「链路优化」页点「全站诊断（鹰角优先）」，查看各预置站点连通延迟与丢包。</p>
+      </div>
+      <div class="step">
+        <h3>网站加速</h3>
+        <p>「网站加速」页点「扫描已装软件」并发识别本机联网端点并只读诊断，报告写入 <code>logs\appscan-latest.txt</code>。</p>
+      </div>
+      <div class="step">
+        <h3>高级与体检</h3>
+        <p>「高级诊断」做逐跳、趋势、评分、诊断包与持续监测；「网络体检」做无线、网关、TLS、DNS 链、吞吐与 IPv6。</p>
+      </div>
+    </div>
+  </div>
+</section>
 
+<section class="section alt" id="cli">
+  <div class="wrap split">
+    <div>
+      <div class="kicker">Command Line</div>
+      <h2>终端里也能跑，适合无人值守</h2>
+      <p class="section-head" style="margin-bottom:0;color:var(--sub);font-size:15px">同一个 <code>e-acc.ps1</code> 带 <code>-Command</code> 参数即可在 PowerShell 里直接输出诊断文本，不加载界面、不开窗口、不进入单实例。输出同时写入 <code>logs\cli.log</code>。若遇执行策略限制，先执行 <code>Set-ExecutionPolicy -Scope Process Bypass</code>。</p>
+      <div class="cli-tags">
+        <span>checkup</span><span>diag</span><span>group</span><span>hops</span><span>deep</span>
+        <span>trend</span><span>loss</span><span>score</span><span>recommend</span><span>monitor</span>
+        <span>bundle</span><span>report</span><span>netinfo</span><span>wifi</span><span>gateway</span>
+        <span>tls</span><span>dnschain</span><span>throughput</span><span>ipv6</span><span>appscan</span>
+      </div>
+    </div>
+    <div class="term">
+      <div class="term-bar"><i></i><i></i><i></i><span>Windows PowerShell · e-acc.ps1</span></div>
+<pre><code><span class="cm"># 一键体检：本机 + 网关 + 预置站点</span>
+<span class="fl">.\e-acc.ps1</span> <span class="ar">-Command checkup</span>
+
+<span class="cm"># 单目标链路评分（延迟 / 抖动 / 丢包加权）</span>
+<span class="fl">.\e-acc.ps1</span> <span class="ar">-Command score -Target www.hypergryph.com</span>
+
+<span class="cm"># HTTPS 握手与证书、DNS 解析链对照</span>
+<span class="fl">.\e-acc.ps1</span> <span class="ar">-Command tls -Target ak.hypergryph.com</span>
+<span class="fl">.\e-acc.ps1</span> <span class="ar">-Command dnschain -Target ak.hypergryph.com</span>
+
+<span class="cm"># 扫描已装软件 / 打包脱敏诊断包</span>
+<span class="fl">.\e-acc.ps1</span> <span class="ar">-Command appscan</span>
+<span class="fl">.\e-acc.ps1</span> <span class="ar">-Command bundle</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="targets">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">Preset Targets</div>
+      <h2>预置诊断目标</h2>
+      <p>全站诊断、链路评分与体检默认覆盖这些公开站点，可在配置里增删自己的授权目标。</p>
+    </div>
+    <div class="table-card">
+      <table>
+        <thead><tr><th>站点</th><th>域名</th></tr></thead>
+        <tbody>
+          <tr><td>鹰角官网</td><td><code>www.hypergryph.com</code></td></tr>
+          <tr><td>明日方舟国服</td><td><code>ak.hypergryph.com</code></td></tr>
+          <tr><td>终末地</td><td><code>endfield.hypergryph.com</code></td></tr>
+          <tr><td>来自星尘</td><td><code>exa.hypergryph.com</code></td></tr>
+          <tr><td>泡姆泡姆</td><td><code>popucom.hypergryph.com</code></td></tr>
+          <tr><td>森空岛</td><td><code>www.skland.com</code></td></tr>
+          <tr><td>招聘 / 客服</td><td><code>career.hypergryph.com</code> / <code>customer-service.hypergryph.com</code></td></tr>
+          <tr><td>海外发行</td><td><code>gryphline.com</code> / <code>ak.gryphline.com</code> / <code>arknights.global</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
 
 <footer>
-
-  <a href="https://phantalcon.pages.dev/" target="_blank" rel="noopener noreferrer" class="brand-link">PHANTALCON 幻鹰重构</a> · e-acc · <a href="https://github.com/MC-Creator-Jerry/e-acc" target="_blank" rel="noopener">GitHub 仓库</a> · 本地运行，不上传任何诊断数据 · <a href="/terms.html">用户协议</a><br>
-
-  © 2026 Jerry
-
+  <div class="wrap foot-in">
+    <div>
+      <a href="https://phantalcon.pages.dev/" target="_blank" rel="noopener" class="brand-link">PHANTALCON 幻鹰重构</a>
+      <span> · e-acc · 本地运行，不上传任何诊断数据</span>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/MC-Creator-Jerry/e-acc" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a href="/terms.html">用户协议</a>
+      <span>© <span id="footYear">2027</span> Jerry</span>
+    </div>
+  </div>
 </footer>
 
-</div>
-
 <script>
-
 (function(){
-
-  var verText = document.getElementById('verText');
-
-  var dlMain = document.getElementById('dlMain');
-
-  var dlSetup = document.getElementById('dlSetup');
-
-  var dlArmSetup = document.getElementById('dlArmSetup');
-
-  var dlArmZip = document.getElementById('dlArmZip');
-
-  var dlMac = document.getElementById('dlMac');
-
   var API = 'https://api.github.com/repos/MC-Creator-Jerry/e-acc/releases/latest';
-
   var BASE = 'https://github.com/MC-Creator-Jerry/e-acc/releases/latest/download/';
-
-  function assetUrl(assets, name){ var a = assets.filter(function(x){ return x.name === name; })[0]; return a ? a.browser_download_url : (BASE + name); }
-
-  function show(tag, assets, source){
-
-    verText.textContent = '最新版本 ' + tag + ' · 来自 ' + source;
-
-    dlMain.href = assetUrl(assets, 'e-acc.zip');
-
-    dlSetup.href = assetUrl(assets, 'e-acc-setup.exe');
-
-    dlArmSetup.href = assetUrl(assets, 'e-acc-setup-arm64.exe');
-
-    dlArmZip.href = assetUrl(assets, 'e-acc-arm64.zip');
-
-    dlMac.href = assetUrl(assets, 'e-acc-mac.zip');
-
+  var ASSETS = {
+    setup: 'e-acc-setup.exe',
+    zip: 'e-acc.zip',
+    armSetup: 'e-acc-setup-arm64.exe',
+    armZip: 'e-acc-arm64.zip',
+    mac: 'e-acc-mac.zip'
+  };
+  function setVer(tag, source){
+    var els = document.querySelectorAll('.js-ver');
+    for (var i = 0; i < els.length; i++) {
+      els[i].textContent = (tag ? ('最新版本 ' + tag) : '版本信息暂不可用') + (source ? (' · 来自 ' + source) : '');
+    }
   }
-
+  function assetUrl(assets, name){
+    var a = (assets || []).filter(function(x){ return x.name === name; })[0];
+    return a ? a.browser_download_url : (BASE + name);
+  }
+  function apply(tag, assets, source){
+    setVer(tag, source);
+    var setup = assetUrl(assets, ASSETS.setup);
+    var zip = assetUrl(assets, ASSETS.zip);
+    var armSetup = assetUrl(assets, ASSETS.armSetup);
+    var armZip = assetUrl(assets, ASSETS.armZip);
+    var mac = assetUrl(assets, ASSETS.mac);
+    var set = function(sel, url){
+      var els = document.querySelectorAll(sel);
+      for (var i = 0; i < els.length; i++) { els[i].href = url; }
+    };
+    set('.js-setup, #dlSetup, #heroDl', setup);
+    set('.js-zip, #dlMain', zip);
+    set('.js-arm-setup, #dlArmSetup', armSetup);
+    set('.js-arm-zip, #dlArmZip', armZip);
+    set('.js-mac, #dlMac', mac);
+  }
   fetch(API, {cache:'no-store'})
-
-    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-
-    .then(function(d){
-
-      show(d.tag_name || '', d.assets || [], 'GitHub Releases');
-
-    })
-
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(d){ apply(d.tag_name || '', d.assets || [], 'GitHub Releases'); })
     .catch(function(){
-
       fetch('/version.json', {cache:'no-store'})
-
-        .then(function(r){ return r.json(); })
-
-        .then(function(v){ show('v'+v.version, [], '本地清单（离线）'); })
-
-        .catch(function(){ verText.textContent = '版本信息暂不可用 · 下载始终为最新版'; });
-
+        .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function(v){ apply('v' + v.version, [], '本地清单（离线）'); })
+        .catch(function(){ setVer('', ''); });
     });
-
+  var fy = document.getElementById('footYear');
+  if (fy) { fy.textContent = new Date().getFullYear(); }
 })();
-
 </script>
-
 <script src="/terms-gate.js?v=20261229103500"></script>
 </body>
-
 </html>
-
